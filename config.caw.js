@@ -7,14 +7,14 @@ import {
 import _version from "./version.js";
 export const addonType = ADDON_TYPE.PLUGIN;
 export const type = PLUGIN_TYPE.OBJECT;
-export const id = "salmanshh_diceforge";
-export const name = "DiceForge";
+export const id = "salmanshh_diceroll";
+export const name = "DiceRoll";
 export const version = _version;
 export const minConstructVersion = undefined;
 export const author = "SalmanShh";
 export const website = "https://www.construct.net";
 export const documentation = "https://www.construct.net";
-export const description = "-";
+export const description = "Probability-driven dice pool engine for push-your-luck, threshold escalation, and pity systems";
 export const category = ADDON_CATEGORY.GENERAL;
 
 export const hasDomside = false;
@@ -38,7 +38,15 @@ export const files = {
 };
 
 // categories that are not filled will use the folder name
-export const aceCategories = {};
+export const aceCategories = {
+  Pool_Setup: "Pool Setup",
+  Rolling: "Rolling",
+  Weights: "Weights",
+  Threshold: "Threshold",
+  Pity: "Pity",
+  State: "State",
+  Probability: "Probability",
+};
 
 export const info = {
   // icon: "icon.svg",
@@ -79,45 +87,76 @@ export const info = {
 };
 
 export const properties = [
-  /*
   {
     type: PROPERTY_TYPE.INTEGER,
-    id: "property_id",
+    id: "defaultDieFaces",
+    name: "Default Die Faces",
+    desc: "Face count used when creating pools without specifying per-die faces",
     options: {
-      initialValue: 0,
-      interpolatable: false,
-
-      // minValue: 0, // omit to disable
-      // maxValue: 100, // omit to disable
-
-      // for type combo only
-      // items: [
-      //   {itemId1: "item name1" },
-      //   {itemId2: "item name2" },
-      // ],
-
-      // dragSpeedMultiplier: 1, // omit to disable
-
-      // for type object only
-      // allowedPluginIds: ["Sprite", "<world>"],
-
-      // for type link only
-      // linkCallback: function(instOrObj) {},
-      // linkText: "Link Text",
-      // callbackType:
-      //   "for-each-instance"
-      //   "once-for-type"
-
-      // for type info only
-      // infoCallback: function(inst) {},
-
-      // for type projectfile only (plugins only, Addon SDK v2, r426+)
-      // A dropdown list from which any project file in the project can be chosen.
-      // The property value at runtime is a relative path to fetch the project file from.
-      // filter: ".txt", // optional: filter list by file extension (e.g., ".txt" to only list .txt files)
+      initialValue: 6,
+      minValue: 1,
     },
-    name: "Property Name",
-    desc: "Property Description",
-  }
-  */
+  },
+  {
+    type: PROPERTY_TYPE.INTEGER,
+    id: "defaultTargetValue",
+    name: "Default Target Value",
+    desc: "Target face value applied to newly created pools",
+    options: {
+      initialValue: 6,
+      minValue: 1,
+    },
+  },
+  {
+    type: PROPERTY_TYPE.COMBO,
+    id: "thresholdMode",
+    name: "Threshold Mode",
+    desc: "How the threshold system evaluates a roll",
+    options: {
+      initialValue: "escalating_tier",
+      items: [
+        { escalating_tier: "Escalating Tier (6, 12, 18...)" },
+        { cumulative_multiples: "Cumulative Multiples" },
+      ],
+    },
+  },
+  {
+    type: PROPERTY_TYPE.INTEGER,
+    id: "thresholdBase",
+    name: "Threshold Base",
+    desc: "Base value for threshold calculations",
+    options: {
+      initialValue: 6,
+      minValue: 1,
+    },
+  },
+  {
+    type: PROPERTY_TYPE.INTEGER,
+    id: "defaultHardPityCap",
+    name: "Default Hard Pity Cap",
+    desc: "Consecutive misses at which hard pity guarantees a hit",
+    options: {
+      initialValue: 10,
+      minValue: 1,
+    },
+  },
+  {
+    type: PROPERTY_TYPE.INTEGER,
+    id: "defaultSoftPityStart",
+    name: "Default Soft Pity Start",
+    desc: "Consecutive misses at which soft pity probability boost begins",
+    options: {
+      initialValue: 7,
+      minValue: 0,
+    },
+  },
+  {
+    type: PROPERTY_TYPE.CHECK,
+    id: "debugMode",
+    name: "Debug Mode",
+    desc: "Logs roll results and pity state to console",
+    options: {
+      initialValue: false,
+    },
+  },
 ];
