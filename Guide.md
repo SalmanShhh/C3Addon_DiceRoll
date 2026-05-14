@@ -1470,6 +1470,299 @@ Event: Encounter ends
 
 Players who replay the same encounter always face the same distribution. Changing `EncounterID` produces a different but reproducible bias.
 
+#### Pattern 7: Daily Challenge Seed
+
+Use the current date string as the seed so all players get the same die configuration for a daily challenge. The weights are consistent for the entire day and change automatically at midnight.
+
+```
+Variable: TodaySeed (text)
+
+Event: Game starts
+  // Format date as YYYYMMDD — same for every player on the same calendar day
+  Set TodaySeed to year(date) & zeroPad(month(date), 2) & zeroPad(day(date), 2)
+  Action: AdvancedRandom -> Set seed -> TodaySeed
+
+  // Derive today's challenge pool size (3 to 6 dice)
+  Set StartDice to 3 + int(AdvancedRandom.random(0, 4))
+  Action: DiceRoll -> Create Pool -> "daily", StartDice, 6, 6
+
+  // Apply today's weight bias to die 0 — different each day, same for everyone
+  Action: DiceRoll -> Set Die Weight -> "daily", 0, 6,
+    clamp(AdvancedRandom.normal(1.5, 0.6), 0.2, 3.0)
+  Action: DiceRoll -> Set Die Weight -> "daily", 0, 1,
+    clamp(AdvancedRandom.normal(0.8, 0.4), 0.1, 2.0)
+
+  Text.Seed -> Set text to "Today's seed: " & TodaySeed
+```
+
+**Note:** Every player running the same game build on the same date produces identical die distributions. Publish the seed string as the "Daily Code" so players can share and compare results.
+
+#### Pattern 8: Luck Stat Mapped to Weight Curve
+
+Map a numeric luck stat (0–100) to the mean of a normal distribution applied to the target face. Higher luck shifts the curve toward favorable weights without making rolls deterministic.
+
+```
+Variable: PlayerLuck (number, 0-100)
+
+Event: Equip gear or gain a buff
+  Add 15 to PlayerLuck
+  // Recalculate die 0 weights based on new luck value
+  // luck=0 → mean face value ~2; luck=100 → mean face value ~5.5
+  Set LuckMean to lerp(2.0, 5.5, PlayerLuck / 100)
+
+  Action: DiceRoll -> Set Die Weight -> "combat", 0, 1,
+    max(0.1, AdvancedRandom.normal(LuckMean, 1.2))
+  Action: DiceRoll -> Set Die Weight -> "combat", 0, 2,
+    max(0.1, AdvancedRandom.normal(LuckMean, 1.2))
+  Action: DiceRoll -> Set Die Weight -> "combat", 0, 3,
+    max(0.1, AdvancedRandom.normal(LuckMean, 1.2))
+  Action: DiceRoll -> Set Die Weight -> "combat", 0, 4,
+    max(0.1, AdvancedRandom.normal(LuckMean, 1.2))
+  Action: DiceRoll -> Set Die Weight -> "combat", 0, 5,
+    max(0.1, AdvancedRandom.normal(LuckMean, 1.2))
+  Action: DiceRoll -> Set Die Weight -> "combat", 0, 6,
+    max(0.1, AdvancedRandom.normal(LuckMean, 1.2))
+
+  Text.Odds -> Set text to int(DiceRoll.TargetHitProbability("combat") * 100) & "% hit chance"
+```
+
+**Note:** Regenerate weights whenever luck changes (equip, level up, buff/debuff). The probability display updates automatically after the `Set Die Weight` calls, giving instant UI feedback.
+
+#### Pattern 9: NPC Personality via Character Seed
+
+Give each NPC a seeded die bias derived from their unique character ID. The same NPC always rolls with the same behavioral tendencies — aggressive NPCs favor high faces; cautious NPCs favor low.
+
+```
+Variable: NpcId (text)      // e.g. "bandit_chief_7"
+Variable: NpcBias (number)  // 0.0 = cautious, 1.0 = aggressive
+
+Event: Spawn NPC
+  // Set NPC's personality seed
+  Action: AdvancedRandom -> Set seed -> NpcId
+  Set NpcBias to AdvancedRandom.random(0, 1)
+
+  // High bias → high-face weights (aggressive); low bias → low-face weights (cautious)
+  Set AggressiveMean to lerp(2.0, 5.5, NpcBias)
+  Action: DiceRoll -> Create Pool -> "npc_" & NpcId, 3, 6, 5
+
+  Repeat 6 times
+    Action: DiceRoll -> Set Die Weight -> "npc_" & NpcId, 0,
+      loopindex + 1, max(0.1, AdvancedRandom.normal(AggressiveMean, 1.0))
+
+  Text.NpcInfo -> Set text to "NPC: " & NpcId & " | Aggression: " & int(NpcBias * 100) & "%"
+```
+
+**Note:** The NPC's bias persists for the entire encounter because the seed was only set once during spawn. No further AR calls are needed; the weights are baked into the DiceRoll pool.
+
+#### Pattern 10: Multi-Phase Boss with Per-Phase Seeds
+
+Each boss phase gets a distinct, reproducible seed so die weights change dramatically between phases. Phase 1 may favor low weights; phase 3 spikes weights to near-certainty on dangerous faces.
+
+```
+Variable: BossPhase (number, starts at 1)
+Variable: BossId (text)   // e.g. "lich_king"
+
+Function: ApplyBossPhaseWeights(phase)
+  // Seed is boss + phase combination — deterministic per phase
+  Action: AdvancedRandom -> Set seed -> BossId & "_phase" & phase
+
+  // Phase multiplier: later phases have higher mean (more dangerous)
+  Set PhaseMean to 1.0 + (phase - 1) * 1.5
+
+  Action: DiceRoll -> Set Die Weight -> "boss_attack", 0, 6,
+    clamp(AdvancedRandom.normal(PhaseMean, 0.5), 0.1, 4.0)
+  Action: DiceRoll -> Set Die Weight -> "boss_attack", 0, 5,
+    clamp(AdvancedRandom.normal(PhaseMean, 0.5), 0.1, 4.0)
+
+Event: Boss transitions to next phase
+  Add 1 to BossPhase
+  Call ApplyBossPhaseWeights(BossPhase)
+  Text.Phase -> Set text to "Phase " & BossPhase & " — " &
+    int(DiceRoll.TargetHitProbability("boss_attack") * 100) & "% attack rate"
+```
+
+**Note:** Because the seed is deterministic per phase, returning to a phase (e.g. on a retry) restores the same weights. Players can learn phase patterns without them changing on each attempt.
+
+#### Pattern 11: Crafting Quality Tiers
+
+Use a triangular distribution to determine the quality weight of a crafting roll. Common materials peak at low-to-mid quality; rare reagents push the peak toward high quality.
+
+```
+Variable: MaterialQuality (text)   // "common", "uncommon", "rare", "legendary"
+
+Event: Player crafts item
+  // Select distribution parameters based on material quality
+  Condition: MaterialQuality = "common"
+    Set TriMin to 0.3 : Set TriMode to 0.7 : Set TriMax to 1.5
+
+  Condition: MaterialQuality = "uncommon"
+    Set TriMin to 0.6 : Set TriMode to 1.2 : Set TriMax to 2.0
+
+  Condition: MaterialQuality = "rare"
+    Set TriMin to 1.0 : Set TriMode to 2.0 : Set TriMax to 3.0
+
+  Condition: MaterialQuality = "legendary"
+    Set TriMin to 2.0 : Set TriMode to 3.5 : Set TriMax to 5.0
+
+  // Apply the quality weight to the success face of the crafting die
+  Action: DiceRoll -> Set Die Weight -> "crafting", 0, 6,
+    clamp(AdvancedRandom.triangle(TriMin, TriMode, TriMax), TriMin, TriMax)
+
+  Action: DiceRoll -> Roll -> "crafting"
+  Text.Odds -> Set text to "Craft success: " & int(DiceRoll.TargetHitProbability("crafting") * 100) & "%"
+```
+
+**Note:** Reset die weights after each craft so material quality doesn't stack across attempts. `Reset Die Weights` restores face 6 to weight 1.0.
+
+#### Pattern 12: Rubber-Band Difficulty Assist
+
+After a defined losing streak, subtly shift weights toward the player's favor without breaking game balance or announcing the assist. Remove the assist as soon as the player wins.
+
+```
+Variable: ConsecutiveLosses (number)
+Constant: AssistThreshold = 3   // Losses before assist kicks in
+
+Event: Player loses a round
+  Add 1 to ConsecutiveLosses
+
+  Condition: ConsecutiveLosses >= AssistThreshold
+    // Quietly boost target face weight based on how many losses stacked
+    Set AssistStrength to min(ConsecutiveLosses - AssistThreshold + 1, 5) * 0.3
+    Action: DiceRoll -> Set Die Weight -> "combat", 0, 6,
+      1.0 + clamp(AdvancedRandom.normal(AssistStrength, 0.2), 0.0, 1.5)
+    // No UI feedback — assist is invisible to the player
+
+Event: Player wins a round
+  Set ConsecutiveLosses to 0
+  Action: DiceRoll -> Reset Die Weights -> "combat", 0
+  // Assist removed immediately
+```
+
+**Note:** Using `AdvancedRandom.normal` to generate the assist amount (rather than a flat value) adds slight variance to the boost, making it less detectable. The assist grows each consecutive loss but is capped by the `min()` clamp.
+
+#### Pattern 13: Card Draw Simulation via Weight Exhaustion
+
+Simulate drawing cards from a deck by starting each face at weight 1.0 and reducing it to 0 when the "card" is drawn. Advanced Random shuffles the remaining distribution.
+
+```
+// Pool: 1 d6, representing a 6-card mini-deck
+// Weight 1.0 = card in deck; weight 0.001 = card drawn (effectively removed)
+
+Event: New deck
+  Action: DiceRoll -> Create Pool -> "hand", 1, 6, 0   // target 0 = unused
+  // All faces start uniform (default weights)
+
+Variable: DrawnCards (array, initialized to [false, false, false, false, false, false])
+
+Event: Player draws a card
+  Action: DiceRoll -> Roll -> "hand"
+  Set DrawnCard to DiceRoll.DiceResult("hand", 0)
+
+  // Mark face as drawn
+  Set DrawnCards[DrawnCard - 1] to true
+
+  // Reduce that face weight to near-zero (remove from future draws)
+  Action: DiceRoll -> Set Die Weight -> "hand", 0, DrawnCard, 0.001
+
+  // Add slight AR variance to remaining faces to simulate shuffle feel
+  Repeat 6 times
+    Condition: DrawnCards[loopindex] = false
+      Action: DiceRoll -> Set Die Weight -> "hand", 0, loopindex + 1,
+        max(0.8, AdvancedRandom.normal(1.0, 0.15))
+
+  Text.Card -> Set text to "Drew card: " & DrawnCard
+
+Event: Deck reshuffled
+  Set DrawnCards to [false, false, false, false, false, false]
+  Action: DiceRoll -> Reset Die Weights -> "hand", 0
+```
+
+**Note:** The AR normal variance on remaining faces gives a slight organic shuffle feel. Cards drawn earlier in the session won't feel identical every time even when the remaining pool is the same size.
+
+#### Pattern 14: Multiplayer Synchronized Rolls
+
+Share a seed string with a remote client so both players generate identical die weights and see the same probability display — useful for turn-based multiplayer where visible fairness matters.
+
+```
+Variable: SharedSeed (text)   // received from server or host player
+
+Event: Match starts (receive seed from server)
+  Set SharedSeed to NetworkMessage.SeedPayload   // your network layer
+  Action: AdvancedRandom -> Set seed -> SharedSeed
+
+  // Both clients derive identical weights from the same seed
+  Action: DiceRoll -> Set Die Weight -> "pvp_attack", 0, 6,
+    clamp(AdvancedRandom.normal(1.2, 0.4), 0.3, 2.5)
+  Action: DiceRoll -> Set Die Weight -> "pvp_attack", 0, 5,
+    clamp(AdvancedRandom.normal(1.2, 0.4), 0.3, 2.5)
+
+  Text.Fairness -> Set text to "Match seed: " & SharedSeed
+  Text.Odds -> Set text to "Your attack hit chance: " &
+    int(DiceRoll.TargetHitProbability("pvp_attack") * 100) & "%"
+```
+
+**Note:** Both clients must call `Set seed` with the same value before making any AR calls. Do not re-seed mid-match or the weight sequences diverge. The actual roll results are still locally random; only the weight setup is synchronized.
+
+#### Pattern 15: Relic Stacking with Accumulated Weight Offsets
+
+Each relic a player collects adds a small AR-generated bonus to a die's weight. Relics stack, so collecting more nudges the distribution progressively toward the target face.
+
+```
+Variable: RelicCount (number, starts at 0)
+
+Event: Player collects a relic
+  Add 1 to RelicCount
+  // Each relic adds an AR-normal offset (mean 0.25, small variance)
+  // — stacks directly on the current weight
+  Set CurrentWeight to DiceRoll.DieWeight("combat", 0, 6)
+  Set RelicBonus to max(0.0, AdvancedRandom.normal(0.25, 0.08))
+
+  Action: DiceRoll -> Set Die Weight -> "combat", 0, 6,
+    min(CurrentWeight + RelicBonus, 5.0)   // cap at 5x normal
+
+  Text.Bonus -> Set text to "Relic bonus applied! Hit chance now: " &
+    int(DiceRoll.TargetHitProbability("combat") * 100) & "%"
+
+Event: New game / relic reset
+  Set RelicCount to 0
+  Action: DiceRoll -> Reset Die Weights -> "combat", 0
+```
+
+**Note:** Using `DiceRoll.DieWeight` to read the current weight before adding ensures bonuses stack multiplicatively with themselves across multiple relic pickups. The `min()` cap prevents absurd late-game probabilities.
+
+#### Pattern 16: Zone-Based Loot Table via Zone Seed
+
+Each zone in the game re-seeds AR with its zone ID to give the loot pool a distinct weight profile. Entering the same zone always restores the same distribution, keeping loot feeling zone-appropriate.
+
+```
+Variable: CurrentZone (text)   // e.g. "dungeon_crypt", "forest_canopy"
+
+Function: ApplyZoneLootWeights(zoneId)
+  Action: AdvancedRandom -> Set seed -> zoneId
+
+  // Each zone seeds a different normal curve for its loot die
+  // Dungeon zones: lower mean → harder to get rare drops
+  // Surface zones: higher mean → more generous loot
+  Set ZoneMean to AdvancedRandom.random(0.5, 2.5)
+
+  Repeat 20 times
+    // d20 pool; weight each face
+    Action: DiceRoll -> Set Die Weight -> "loot", 0, loopindex + 1,
+      max(0.1, AdvancedRandom.normal(ZoneMean, 0.7))
+
+  Text.ZoneInfo -> Set text to zoneId & " drop rate: " &
+    int(DiceRoll.TargetHitProbability("loot") * 100) & "%"
+
+Event: Player enters a zone
+  Set CurrentZone to ZoneObject.ID
+  Call ApplyZoneLootWeights(CurrentZone)
+
+Event: Player leaves a zone
+  Action: DiceRoll -> Reset All Weights -> "loot"
+```
+
+**Note:** The `ZoneMean` is derived from the seed rather than hard-coded, so a designer adding a new zone only needs to assign it a unique zone ID string — the weight curve emerges automatically from the seed.
+
 ### Key Limitations
 
 - **DiceRoll's own rolls do not use Advanced Random's RNG.** Seeding Advanced Random only affects expressions you evaluate and pass to DiceRoll. DiceRoll's `Roll` action uses its own internal random, which is not seeded by Advanced Random. If you need fully seeded rolls, use `Force Roll Result` with Advanced Random expressions instead of calling `Roll`.

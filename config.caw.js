@@ -14,7 +14,7 @@ export const minConstructVersion = undefined;
 export const author = "SalmanShh";
 export const website = "https://www.construct.net";
 export const documentation = "https://www.construct.net";
-export const description = "Probability-driven dice pool engine for push-your-luck, threshold escalation, and pity systems";
+export const description = "Dice pool engine supporting named pools of mixed-face dice, per-face weighting, target-value hit tracking, escalating or cumulative threshold evaluation, and hard/soft pity systems. Exposes live probability expressions (hit chance, exact/at-least distributions, pity-adjusted rates), selective rerolls (misses, hits, single die), forced results for scripted sequences, and full save/load state persistence.";
 export const category = ADDON_CATEGORY.GENERAL;
 
 export const hasDomside = false;

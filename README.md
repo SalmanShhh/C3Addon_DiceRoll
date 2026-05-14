@@ -1,9 +1,9 @@
 <img src="./src/icon.svg" width="100" /><br>
 # DiceRoll
-<i>Probability-driven dice pool engine for push-your-luck, threshold escalation, and pity systems</i> <br>
-### Version 1.0.0.1
+<i>Dice pool engine supporting named pools of mixed-face dice, per-face weighting, target-value hit tracking, escalating or cumulative threshold evaluation, and hard/soft pity systems. Exposes live probability expressions (hit chance, exact/at-least distributions, pity-adjusted rates), selective rerolls (misses, hits, single die), forced results for scripted sequences, and full save/load state persistence.</i> <br>
+### Version 1.0.0.2
 
-[<img src="https://placehold.co/200x50/4493f8/FFF?text=Download&font=montserrat" width="200"/>](https://github.com/SalmanShhh/C3Addon_DiceRoll/releases/download/salmanshh_diceroll-1.0.0.1.c3addon/salmanshh_diceroll-1.0.0.1.c3addon)
+[<img src="https://placehold.co/200x50/4493f8/FFF?text=Download&font=montserrat" width="200"/>](https://github.com/SalmanShhh/C3Addon_DiceRoll/releases/download/salmanshh_diceroll-1.0.0.2.c3addon/salmanshh_diceroll-1.0.0.2.c3addon)
 <br>
 <sub> [See all releases](https://github.com/SalmanShhh/C3Addon_DiceRoll/releases) </sub> <br>
 
@@ -123,6 +123,8 @@ npm run dev
 
 ---
 ## Changelog
+
+**1.0.0.2**
 
 **1.0.0.1**
 
