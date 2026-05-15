@@ -1317,6 +1317,52 @@ gacha.runSimulation(180);  // Pull 180 times, analyze distribution
 
 DiceRoll handles pool mechanics internally using C3's built-in random. **Advanced Random** is a separate Construct 3 system plugin that provides seeded and statistically shaped distributions. The two addons complement each other: Advanced Random generates numbers (weights, pool sizes, forced outcomes), and DiceRoll consumes them through its normal actions and expressions — all in the event sheet.
 
+### Setup: Using DiceRoll with Advanced Random
+
+Use this quick setup when combining both addons in a new project:
+
+1. Add both plugins to the project: **DiceRoll** and **Advanced Random**.
+2. Create your pool normally with DiceRoll (`Create Pool` / `Create Pool From JSON`).
+3. Set an Advanced Random seed at a deterministic boundary (new run, encounter start, daily challenge start).
+4. Feed Advanced Random expressions directly into DiceRoll actions (`Set Die Weight`, `Set Pool Die Count`, `Force Roll Result`).
+5. Read DiceRoll probability expressions immediately after weight changes to refresh UI.
+
+Example event flow:
+
+```
+Event: New run
+  Action: AdvancedRandom -> Set seed -> RunSeed
+  Action: DiceRoll -> Create Pool -> "combat", 4, 6, 6
+  Action: DiceRoll -> Set Die Weight -> "combat", 0, 6,
+    max(0.1, AdvancedRandom.normal(1.6, 0.4))
+  Text.Odds -> Set text to int(DiceRoll.TargetHitProbability("combat") * 100) & "%"
+```
+
+### Scripting Pattern (Both Addons)
+
+When using C3 scripting, keep a reference to each plugin and route Advanced Random output into DiceRoll methods:
+
+```javascript
+const dr = inst.DiceRoll;
+const ar = runtime.objects.AdvancedRandom;
+
+// Seed AR for deterministic setup
+ar.setSeed("run_2026_05_15");
+
+// Build DiceRoll pool
+dr.CreatePool("combat", 4, 6, 6);
+
+// Generate AR-shaped weight and apply to DiceRoll
+const w6 = Math.max(0.1, ar.normal(1.6, 0.4));
+dr.SetDieWeight("combat", 0, 6, w6);
+
+// Read live DiceRoll probability after applying weight
+const hitChance = dr._calculateTargetHitProbability("combat");
+console.log("Hit chance:", (hitChance * 100).toFixed(1) + "%");
+```
+
+If your Advanced Random addon exposes different script method names, use the same pattern: seed -> generate numeric value -> pass to DiceRoll action.
+
 ### How the Addons Fit Together
 
 DiceRoll does not use Advanced Random's RNG for its own rolls. The connection is always an Advanced Random **expression passed directly as an argument** to a DiceRoll action. This means every integration pattern is just standard event sheet wiring.
