@@ -1,11 +1,11 @@
 export const config = {
   returnType: "number",
-  description: "Face value of a die by index",
+  description: "Face value shown by a die in the last roll, by index.",
   params: [
     {
       id: "poolId",
       name: "Pool ID",
-      desc: "The pool to query",
+      desc: "The pool to query (leave blank for the active pool)",
       type: "string",
     },
     {
@@ -20,6 +20,5 @@ export const config = {
 export const expose = false;
 
 export default function (poolId, dieIndex) {
-  const pool = poolId === "" ? this._activePoolId : poolId;
-  return this._getDiceResult(pool, dieIndex);
+  return this._getDiceResult(poolId, dieIndex);
 }

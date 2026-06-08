@@ -1,11 +1,11 @@
 export const config = {
   returnType: "number",
-  description: "1 if threshold was met on last roll, 0 otherwise",
+  description: "1 if the last roll met the threshold, 0 otherwise.",
   params: [
     {
       id: "poolId",
       name: "Pool ID",
-      desc: "The pool to query (leave empty for active pool)",
+      desc: "The pool to query (leave blank for the active pool)",
       type: "string",
     },
   ],
@@ -14,6 +14,5 @@ export const config = {
 export const expose = false;
 
 export default function (poolId) {
-  const pool = poolId === "" ? this._activePoolId : poolId;
-  return this._isThresholdMet(pool) ? 1 : 0;
+  return this._isThresholdMet(poolId) ? 1 : 0;
 }

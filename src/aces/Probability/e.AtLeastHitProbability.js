@@ -1,11 +1,11 @@
 export const config = {
   returnType: "number",
-  description: "Probability of at least N dice showing the target value (0-1)",
+  description: "Probability (0-1) of at least N dice hitting the target. Uniform pools only; mixed-face pools return 0.",
   params: [
     {
       id: "poolId",
       name: "Pool ID",
-      desc: "The pool to analyze (leave empty for active pool)",
+      desc: "The pool to analyze (leave blank for the active pool)",
       type: "string",
     },
     {
@@ -20,6 +20,5 @@ export const config = {
 export const expose = false;
 
 export default function (poolId, count) {
-  const pool = poolId === "" ? this._activePoolId : poolId;
-  return this._calculateAtLeastHitProbability(pool, count);
+  return this._calculateAtLeastHitProbability(poolId, count);
 }

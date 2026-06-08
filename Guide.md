@@ -101,7 +101,7 @@ In your first event:
 
 ```
 Event: On game start
-  Action: DiceRoll -> Setup: Create Pool -> "combat", 6, 6, 6
+  Action: DiceRoll -> Create Pool -> "combat", 6, 6, 6
   // Creates pool "combat" with 6 d6 dice targeting value 6
 ```
 
@@ -111,7 +111,7 @@ When you want to roll:
 
 ```
 Event: Player presses spacebar
-  Action: DiceRoll -> Combat: Roll -> "combat"
+  Action: DiceRoll -> Roll -> "combat"
   // On the same frame, triggers fire (OnRollCompleted, OnTargetHit if hits > 0, OnThresholdMet/Failed)
 
 Event: DiceRoll -> On Roll Completed for pool ""
@@ -129,7 +129,7 @@ Event: DiceRoll -> On Roll Completed for pool ""
 | Default Target Value | Integer | 6 | Target face value applied to newly created pools. |
 | Threshold Mode | Combo | `escalating_tier` | How the threshold system evaluates a roll. Options: `escalating_tier` (6, 12, 18...) or `cumulative_multiples` (any multiple of base passes). |
 | Threshold Base | Integer | 6 | The base value for threshold calculations. In escalating mode, tier 0 = base, tier 1 = base × 2. In cumulative mode, any multiple of this value passes. |
-| Default Hard Pity Cap | Integer | 10 | Consecutive-miss count at which hard pity guarantees a target hit on newly created pools. Can be overridden per-pool via `Set Hard Pity Cap`. |
+| Default Hard Pity Cap | Integer | 10 | Consecutive-miss count at which hard pity guarantees a target hit on newly created pools. Can be overridden per-pool via `Configure Pity`. |
 | Default Soft Pity Start | Integer | 7 | Consecutive-miss count at which the soft pity probability boost begins on newly created pools. Must be < Default Hard Pity Cap. |
 | Debug Mode | Boolean | false | Logs every roll result, pity state change, and threshold evaluation to the console prefixed `[DiceRoll]`. Disable before release. |
 
@@ -145,14 +145,14 @@ Use `Create Pool` to set up a new pool with identical dice:
 
 ```
 Event: Game starts
-  Action: DiceRoll -> Setup: Create Pool -> "combat", 4, 6, 6
+  Action: DiceRoll -> Create Pool -> "combat", 4, 6, 6
   // Pool "combat": 4 d6 dice, targeting value 6 (success)
   
-  Action: DiceRoll -> Setup: Create Pool -> "loot", 1, 100, 1
+  Action: DiceRoll -> Create Pool -> "loot", 1, 100, 1
   // Pool "loot": 1 d100 die, targeting value 1 (rare drop)
 ```
 
-If you need mixed-face dice or want to load a complex configuration, use `Create Pool From JSON`:
+If you need mixed-face dice or want to load a complex configuration, use `Create Pool (from JSON)`:
 
 ```
 // Pseudocode; stringify the object before passing
@@ -165,7 +165,7 @@ const poolDef = {
   "pityEnabled": true
 };
 
-Action: DiceRoll -> Setup: Create Pool From JSON -> stringify(poolDef)
+Action: DiceRoll -> Create Pool (from JSON) -> stringify(poolDef)
 // Pool has one d6, one d6, one d10, one d20, targeting 10
 ```
 
@@ -175,13 +175,13 @@ Add or remove dice dynamically:
 
 ```
 Event: Player clicks upgrade "Add Die"
-  Action: DiceRoll -> Setup: Add Die To Pool -> "combat", 6
+  Action: DiceRoll -> Add Die -> "combat", 6
   // Appends one d6 to the combat pool
   
-  Action: DiceRoll -> Setup: Remove Die From Pool -> "combat", 0
+  Action: DiceRoll -> Remove Die -> "combat", 0
   // Removes the first die from the pool
   
-  Action: DiceRoll -> Setup: Set Pool Die Count -> "combat", 3, 4
+  Action: DiceRoll -> Resize Pool -> "combat", 3, 4
   // Replaces all dice with 3 d4 dice (resets weights to uniform)
 ```
 
@@ -191,7 +191,7 @@ When a pool's success condition changes:
 
 ```
 Event: Boss enters phase 2
-  Action: DiceRoll -> Setup: Set Target Value -> "combat", 5
+  Action: DiceRoll -> Set Target Value -> "combat", 5
   // Now only results of 5 count as hits (harder phase)
   // Probability expressions update immediately
 ```
@@ -202,11 +202,11 @@ For shorthand in triggers and some expressions, designate a pool as active:
 
 ```
 Event: Game start
-  Action: DiceRoll -> Setup: Set Active Pool -> "combat"
+  Action: DiceRoll -> Set Active Pool -> "combat"
 
 Event: Player presses spacebar
-  Action: DiceRoll -> Combat: Roll Active
-  // Equivalent to Roll("combat"), but shorter
+  Action: DiceRoll -> Roll -> ""
+  // A blank Pool ID rolls the active pool — equivalent to Roll("combat")
 ```
 
 ---
@@ -219,7 +219,7 @@ Event: Player presses spacebar
 
 ```
 Event: Player presses spacebar
-  Action: DiceRoll -> Combat: Roll -> "combat"
+  Action: DiceRoll -> Roll -> "combat"
   // All dice in pool roll; result snapshot is captured
 
 Event: DiceRoll -> On Roll Completed for pool ""
@@ -230,41 +230,35 @@ Event: DiceRoll -> On Roll Completed for pool ""
 
 ### Rerolling Specific Dice
 
-Sometimes you want to reroll a subset. `Reroll Misses` rerolls only the dice that did not hit:
+The single **Reroll** action handles every kind of partial reroll through its
+*What To Reroll* dropdown:
+
+- **Misses** — reroll only the dice that did not hit. Re-evaluates the threshold and re-fires `OnRollCompleted` + `OnThresholdMet`/`OnThresholdFailed`.
+- **Hits** — reroll only the dice that hit. Also re-evaluates the threshold.
+- **Single die** — reroll one die by the index given in the *Die Index* parameter. Refreshes the result so expressions stay accurate, but does **not** fire the threshold triggers — only `OnDieRerolled`.
 
 ```
 Event: Player clicks "Try Again" after a failed roll
-  Action: DiceRoll -> Combat: Reroll Misses -> "combat"
-  // Only dice that didn't show the target value reroll
-  // Threshold is re-evaluated; pity logic applies to new results
+  Action: DiceRoll -> Reroll -> "combat", Misses
+  // Only the dice that missed reroll; threshold is re-evaluated
   // OnThresholdMet or OnThresholdFailed fires again
-```
 
-`Reroll Hits` rerolls only the dice that showed the target:
-
-```
 Event: Some game rule requires rerolling successes
-  Action: DiceRoll -> Combat: Reroll Hits -> "combat"
-  // Only dice that showed target value reroll
-  // Threshold is re-evaluated
-```
+  Action: DiceRoll -> Reroll -> "combat", Hits
 
-`Reroll Die` rerolls a single die by index:
-
-```
 Event: Spell allows one die reroll
-  Action: DiceRoll -> Combat: Reroll Die -> "combat", 0
-  // Die at index 0 rerolls; no threshold re-evaluation
-  // OnDieRerolled trigger fires
+  Action: DiceRoll -> Reroll -> "combat", Single die, 0
+  // Only the Die Index parameter (0 here) matters for "Single die"
+  // OnDieRerolled fires; threshold triggers do not
 ```
 
-### Force Roll Results
+### Force Die Results
 
 In tutorials or scripted sequences, force specific die outcomes:
 
 ```
 Event: Tutorial mode
-  Action: DiceRoll -> Combat: Force Roll Result -> "combat", 0, 6
+  Action: DiceRoll -> Force Die Result -> "combat", 0, 6
   // Set die at index 0 to show 6 without rolling
   // OnRollCompleted fires but threshold is not re-evaluated
 ```
@@ -291,11 +285,11 @@ This avoids hard-coding the expected die count. Use `Pool Exists` to guard the l
 
 ```
 Event: Player gains "Cursed Die" item
-  Action: DiceRoll -> Setup: Set Die Weight -> "combat", 0, 1, 5
+  Action: DiceRoll -> Set Die Weight -> "combat", 0, 1, 5
   // Die 0 in pool "combat": face 1 has weight 5 (cursed)
   // All other faces stay at weight 1.0
   
-  Action: DiceRoll -> Setup: Set Die Weight -> "combat", 0, 6, 0.5
+  Action: DiceRoll -> Set Die Weight -> "combat", 0, 6, 0.5
   // Face 6 on die 0: weight 0.5 (less likely to roll high)
 ```
 
@@ -315,7 +309,7 @@ const weights = {
 };
 
 Event: Apply "Lucky Die" enchantment
-  Action: DiceRoll -> Setup: Set Die Weights From JSON -> "combat", 1, stringify(weights)
+  Action: DiceRoll -> Set Die Weights (from JSON) -> "combat", 1, stringify(weights)
   // Die 1: faces 1-5 have weight 0.5, face 6 has weight 3
 ```
 
@@ -331,12 +325,12 @@ Event: Display weight of a face
 
 ```
 Event: Curse ends
-  Action: DiceRoll -> Setup: Reset Die Weights -> "combat", 0
+  Action: DiceRoll -> Reset Weights -> "combat", 0
   // Die 0 reverts to all weights = 1.0
   
   Event: All curses lift
-  Action: DiceRoll -> Setup: Reset All Weights -> "combat"
-  // All dice in pool revert to uniform
+  Action: DiceRoll -> Reset Weights -> "combat", -1
+  // Die index -1 reverts every die in the pool to uniform
 ```
 
 ---
@@ -353,12 +347,12 @@ Ideal for boss phases or rogue-like difficulty ramps:
 // In plugin properties: Threshold Mode = "escalating_tier", Threshold Base = 6
 
 Event: Game start
-  Action: DiceRoll -> Setup: Set Active Pool -> "boss_phase"
+  Action: DiceRoll -> Set Active Pool -> "boss_phase"
   // Threshold tier starts at 0, so threshold = 6 * (0 + 1) = 6
 
 Event: DiceRoll -> On Threshold Met for pool ""
   Text.Result -> Set text to "Phase passed! Tier: " & DiceRoll.CurrentThresholdTier
-  Action: DiceRoll -> Threshold: Advance Threshold
+  Action: DiceRoll -> Advance Threshold
   // Next threshold = 6 * (1 + 1) = 12
 
 Event: DiceRoll -> On Threshold Failed for pool ""
@@ -374,7 +368,7 @@ Ideal for games where any successful result (any multiple) counts as passing:
 // In plugin properties: Threshold Mode = "cumulative_multiples", Threshold Base = 6
 
 Event: Player rolls 3d6 targeting 6
-  Action: DiceRoll -> Combat: Roll -> "combat"
+  Action: DiceRoll -> Roll -> "combat"
   // Qualifying total could be 6, 12, 18, 24... all pass
 
 Event: DiceRoll -> On Threshold Met for pool ""
@@ -386,7 +380,7 @@ Event: DiceRoll -> On Threshold Met for pool ""
 
 ```
 Event: Game difficulty increases
-  Action: DiceRoll -> Threshold: Set Threshold Base -> 10
+  Action: DiceRoll -> Set Threshold Base -> 10
   // In escalating_tier mode, all thresholds recalculate based on new base
   // In cumulative_multiples mode, the new base is the divisor going forward
 ```
@@ -409,10 +403,14 @@ Event: Display difficulty bar
 
 Hard pity forces one die to show the target value when the consecutive-miss counter reaches the hard pity cap:
 
+A single **Configure Pity** action turns pity on (or off) and sets both
+thresholds at once. Its parameters are: pool ID, *Enabled*, *Hard Pity Cap*,
+and *Soft Pity Start*.
+
 ```
 Event: Enable pity for "loot" pool
-  Action: DiceRoll -> Pity: Enable Pity -> "loot"
-  Action: DiceRoll -> Pity: Set Hard Pity Cap -> "loot", 90
+  Action: DiceRoll -> Configure Pity -> "loot", True, 90, 0
+  // Enabled, hard cap 90, soft start 0 (no soft boost)
   // After 90 consecutive rolls with no hits, the next roll guarantees at least one hit
 
 Event: DiceRoll -> On Pity Activated for pool ""
@@ -428,9 +426,8 @@ Soft pity boosts the probability of each die hitting as the miss count approache
 
 ```
 Event: Game starts
-  Action: DiceRoll -> Pity: Enable Pity -> "banner"
-  Action: DiceRoll -> Pity: Set Hard Pity Cap -> "banner", 90
-  Action: DiceRoll -> Pity: Set Soft Pity Start -> "banner", 74
+  Action: DiceRoll -> Configure Pity -> "banner", True, 90, 74
+  // Enabled, hard cap 90, soft start 74
   // After 74 misses, probability increases linearly until hard pity at 90
 
 Event: Display pity status
@@ -458,8 +455,8 @@ Event: Check if soft pity is active
 
 ```
 Event: Exit pity-enabled game mode
-  Action: DiceRoll -> Pity: Disable Pity -> "banner"
-  // Pity is now off; miss counter still increments but has no effect
+  Action: DiceRoll -> Configure Pity -> "banner", False, 90, 74
+  // Enabled = False turns pity off; miss counter still increments but has no effect
   // Re-enabling pity resumes from the current counter (no reset)
 ```
 
@@ -522,51 +519,46 @@ Event: Player sees pity boost in real time
 
 | Action | Description |
 |---|---|
-| Create Pool | Creates a new pool with a specified number of identical dice. Parameters: pool ID, die count, faces per die, target value. |
-| Create Pool From JSON | Creates a pool from a JSON definition, supporting mixed-face dice and custom pity settings. |
-| Destroy Pool | Removes a pool and all its state. Safe to call on non-existent pools. |
-| Add Die To Pool | Appends one die to a pool. Initializes weight to uniform. |
-| Remove Die From Pool | Removes a die by index. Replaces misses with last die. |
-| Set Pool Die Count | Resizes a pool to a specific die count and face count. Resets all weights to uniform. |
+| Create Pool | Creates a new pool of identical dice. Parameters: pool ID, die count, faces per die, target value. |
+| Create Pool (from JSON) | Creates a pool from a JSON definition, supporting mixed-face dice and custom pity settings. |
+| Destroy Pool | Removes a pool and all its state. Safe to call on a non-existent pool. |
+| Add Die | Appends one die to a pool. Initializes its weight to uniform. |
+| Remove Die | Removes a die by index, together with its weights. |
+| Resize Pool | Replaces a pool's dice with a fresh set of identical dice. Resets all weights to uniform. |
 | Set Target Value | Changes the target face value for a pool. Probabilities update instantly. |
-| Set Active Pool | Designates a pool as default for active-pool-only expressions. |
-| Clear All Pools | Destroys every pool and resets threshold state. |
+| Set Active Pool | Designates the default pool used whenever a pool ID is left blank. |
+| Clear All Pools | Destroys every pool and resets the threshold tier. |
+
+> Every action that takes a Pool ID accepts a blank value, which resolves to the active pool (set with **Set Active Pool**, or set automatically by **Roll**).
 
 ### Rolling
 
 | Action | Description |
 |---|---|
-| Roll | Rolls all dice in a pool, evaluates threshold, fires triggers. |
-| Roll Active | Rolls the pool set by Set Active Pool. |
-| Reroll Die | Rerolls a single die by index without re-evaluating threshold. |
-| Reroll Misses | Rerolls all dice that did not hit; re-evaluates threshold. |
-| Reroll Hits | Rerolls all dice that hit; re-evaluates threshold. |
-| Force Roll Result | Forces a specific die to show a fixed value. Use for tutorials or scripted sequences. |
+| Roll | Rolls all dice in a pool, evaluates the threshold, and fires triggers. A blank pool ID rolls the active pool. |
+| Reroll | Rerolls part of the last roll. *What To Reroll*: **Misses** or **Hits** (both re-evaluate the threshold) or **Single die** (uses *Die Index*; fires only `OnDieRerolled`). |
+| Force Die Result | Forces a specific die to a fixed value without rolling. For tutorials and scripted sequences; does not re-evaluate the threshold. |
 
 ### Weights
 
 | Action | Description |
 |---|---|
 | Set Die Weight | Sets the weight for one face on one die. |
-| Set Die Weights From JSON | Loads all face weights for a die from a JSON object. |
-| Reset Die Weights | Resets one die to uniform weights (all 1.0). |
-| Reset All Weights | Resets all dice in a pool to uniform weights. |
+| Set Die Weights (from JSON) | Loads all face weights for a die from a JSON object. |
+| Reset Weights | Resets a die to uniform weights. Use a die index of **-1** to reset every die in the pool. |
 
 ### Threshold
 
 | Action | Description |
 |---|---|
-| Advance Threshold | Moves to the next tier in escalating_tier mode. |
+| Advance Threshold | Moves to the next tier in escalating-tier mode. |
 | Set Threshold Base | Changes the base value for threshold calculations. |
 
 ### Pity
 
 | Action | Description |
 |---|---|
-| Enable Pity | Activates the pity system for a pool. |
-| Disable Pity | Deactivates pity for a pool. Miss counter still increments. |
-| Set Hard Pity Cap | Sets the miss count that triggers hard pity guarantee. |
-| Set Soft Pity Start | Sets the miss count at which soft pity boost begins. |
+| Configure Pity | Enables or disables pity and sets the hard cap and soft start in one action. Parameters: pool ID, *Enabled*, *Hard Pity Cap*, *Soft Pity Start*. |
 
 ---
 
@@ -643,7 +635,7 @@ A roguelite grants dice as rewards. Each relic adds a die to the pool.
 
 ```
 Event: Player picks up "Extra Die" relic
-  Action: DiceRoll -> Setup: Add Die To Pool -> "score", 6
+  Action: DiceRoll -> Add Die -> "score", 6
   Text.Status -> Set text to "You now roll " & int(DiceRoll.TargetHitProbability("score") * 100) & "% for a hit!"
   // Probability updates instantly; no re-roll needed
 ```
@@ -659,7 +651,7 @@ Event: Encounter goblin boss
     "dice": [6, 6, 10],
     "targetValue": 4
   };
-  Action: DiceRoll -> Setup: Create Pool From JSON -> stringify(config)
+  Action: DiceRoll -> Create Pool (from JSON) -> stringify(config)
 ```
 
 **Use Case 3: Cleaning Up Pools**
@@ -668,7 +660,7 @@ When exiting a level, destroy all active pools.
 
 ```
 Event: Level exit
-  Action: DiceRoll -> Setup: Clear All Pools
+  Action: DiceRoll -> Clear All Pools
   // All pools destroyed; threshold resets to tier 0
 ```
 
@@ -682,7 +674,7 @@ Player attacks; if they hit, play success animation.
 
 ```
 Event: Player clicks attack button
-  Action: DiceRoll -> Combat: Roll -> "attack"
+  Action: DiceRoll -> Roll -> "attack"
 
 Event: DiceRoll -> On Target Hit for pool ""
   Sprite.Effect -> Play animation "hit_flash"
@@ -696,7 +688,7 @@ Player sees 2 hits out of 6 rolls and decides to reroll the misses.
 
 ```
 Event: Player clicks "push your luck"
-  Action: DiceRoll -> Combat: Reroll Misses -> "dice"
+  Action: DiceRoll -> Reroll -> "dice", Misses
   // Only the 4 misses reroll; threshold re-evaluated
 
 Event: DiceRoll -> On Threshold Met for pool ""
@@ -709,8 +701,8 @@ Guarantee specific rolls during onboarding.
 
 ```
 Event: Tutorial: explain critical hits
-  Action: DiceRoll -> Combat: Force Roll Result -> "tutorial_dice", 0, 6
-  Action: DiceRoll -> Combat: Force Roll Result -> "tutorial_dice", 1, 6
+  Action: DiceRoll -> Force Die Result -> "tutorial_dice", 0, 6
+  Action: DiceRoll -> Force Die Result -> "tutorial_dice", 1, 6
   // Both dice forced to 6; player sees guaranteed success
   Text -> Set text to "You rolled double 6!"
 ```
@@ -727,12 +719,12 @@ Each boss phase requires a higher qualifying total.
 // Plugin properties: Threshold Mode = escalating_tier, Base = 10
 
 Event: Boss fight starts
-  Action: DiceRoll -> Setup: Create Pool -> "boss", 4, 6, 6
+  Action: DiceRoll -> Create Pool -> "boss", 4, 6, 6
   Text.Phase -> Set text to "Phase 1: Need 10"
 
 Event: DiceRoll -> On Threshold Met for pool ""
   Boss -> Set health to 50
-  Action: DiceRoll -> Threshold: Advance Threshold
+  Action: DiceRoll -> Advance Threshold
   Text.Phase -> Set text to "Phase 2: Need " & DiceRoll.CurrentThreshold
 ```
 
@@ -744,7 +736,7 @@ Any result that is a multiple of 6 counts as passing.
 // Plugin properties: Threshold Mode = cumulative_multiples, Base = 6
 
 Event: Player rolls
-  Action: DiceRoll -> Combat: Roll -> "movement"
+  Action: DiceRoll -> Roll -> "movement"
 
 Event: DiceRoll -> On Threshold Met for pool ""
   Text -> Set text to "Success! Moved " & DiceRoll.QualifyingTotal("movement") & " spaces"
@@ -796,7 +788,7 @@ Event: Player hovers over "Roll" button
   // If soft pity is active: higher percentage
 
 Event: Player adds a die via upgrade
-  Action: DiceRoll -> Setup: Add Die To Pool -> "combat", 6
+  Action: DiceRoll -> Add Die -> "combat", 6
   Text.Odds -> Set text to int(DiceRoll.TargetHitProbability("combat") * 100) & "% success"
   // Odds updated instantly; now ~63%
 ```
@@ -832,11 +824,11 @@ Layer structure:
 
 ```
 Event: Start game
-  Action: DiceRoll -> Setup: Create Pool -> "farkle", 6, 6, 6
+  Action: DiceRoll -> Create Pool -> "farkle", 6, 6, 6
   Text.Rules -> Set text to "Bank your points or reroll misses!"
 
 Event: Player clicks Roll
-  Action: DiceRoll -> Combat: Roll -> "farkle"
+  Action: DiceRoll -> Roll -> "farkle"
 
 Event: DiceRoll -> On Roll Completed for pool ""
   Text.HitCount -> Set text to "Hits: " & DiceRoll.TargetHitCount("farkle")
@@ -847,7 +839,7 @@ Event: Player clicks Bank
   Global.Score -> Add DiceRoll.TargetHitSum("farkle")
 
 Event: Player clicks Reroll
-  Action: DiceRoll -> Combat: Reroll Misses -> "farkle"
+  Action: DiceRoll -> Reroll -> "farkle", Misses
   // Misses reroll; threshold evaluated; odds update instantly
 ```
 
@@ -870,15 +862,15 @@ Layer structure:
 ```
 Event: Level start
   Global.Level -> Set to 1
-  Action: DiceRoll -> Setup: Create Pool -> "score", 2, 6, 6
-  Action: DiceRoll -> Threshold: Set Threshold Base -> Global.Level * 6
+  Action: DiceRoll -> Create Pool -> "score", 2, 6, 6
+  Action: DiceRoll -> Set Threshold Base -> Global.Level * 6
   // Level 1: threshold = 6; Level 2: 12; etc.
 
 Event: Each frame
   ProgressBar.Difficulty -> Set value to DiceRoll.QualifyingTotal("score") / DiceRoll.CurrentThreshold
 
 Event: Score evaluation
-  Action: DiceRoll -> Combat: Roll -> "score"
+  Action: DiceRoll -> Roll -> "score"
 
 Event: DiceRoll -> On Threshold Met for pool ""
   Global.Level -> Add 1
@@ -889,7 +881,7 @@ Event: DiceRoll -> On Threshold Failed for pool ""
   Restart level
 
 Event: Player picks up "Extra Die" relic
-  Action: DiceRoll -> Setup: Add Die To Pool -> "score", 6
+  Action: DiceRoll -> Add Die -> "score", 6
   // Dice count increases; probability increases; difficulty curve smooths
 ```
 
@@ -911,14 +903,13 @@ Layer structure:
 
 ```
 Event: Initialize banner
-  Action: DiceRoll -> Setup: Create Pool -> "banner", 1, 100, 1
+  Action: DiceRoll -> Create Pool -> "banner", 1, 100, 1
   // 1 d100 targeting 1 (1% base rate for rare)
-  Action: DiceRoll -> Pity: Enable Pity -> "banner"
-  Action: DiceRoll -> Pity: Set Hard Pity Cap -> "banner", 90
-  Action: DiceRoll -> Pity: Set Soft Pity Start -> "banner", 74
+  Action: DiceRoll -> Configure Pity -> "banner", True, 90, 74
+  // Pity on, hard cap 90, soft start 74 — all in one action
 
 Event: Player clicks Pull
-  Action: DiceRoll -> Combat: Roll -> "banner"
+  Action: DiceRoll -> Roll -> "banner"
 
 Event: DiceRoll -> On Target Hit for pool ""
   Result -> Show rare animation
@@ -941,22 +932,22 @@ Event: Display banner info
 
 ```
 Event: Equip cursed die
-  Action: DiceRoll -> Setup: Add Die To Pool -> "combat", 6
+  Action: DiceRoll -> Add Die -> "combat", 6
 
   // Set cursed die (index 1) to favor low values
-  Action: DiceRoll -> Setup: Set Die Weight -> "combat", 1, 1, 3
-  Action: DiceRoll -> Setup: Set Die Weight -> "combat", 1, 2, 3
-  Action: DiceRoll -> Setup: Set Die Weight -> "combat", 1, 3, 3
-  Action: DiceRoll -> Setup: Set Die Weight -> "combat", 1, 4, 0.5
-  Action: DiceRoll -> Setup: Set Die Weight -> "combat", 1, 5, 0.5
-  Action: DiceRoll -> Setup: Set Die Weight -> "combat", 1, 6, 0.1
+  Action: DiceRoll -> Set Die Weight -> "combat", 1, 1, 3
+  Action: DiceRoll -> Set Die Weight -> "combat", 1, 2, 3
+  Action: DiceRoll -> Set Die Weight -> "combat", 1, 3, 3
+  Action: DiceRoll -> Set Die Weight -> "combat", 1, 4, 0.5
+  Action: DiceRoll -> Set Die Weight -> "combat", 1, 5, 0.5
+  Action: DiceRoll -> Set Die Weight -> "combat", 1, 6, 0.1
 
 Event: Roll
-  Action: DiceRoll -> Combat: Roll -> "combat"
+  Action: DiceRoll -> Roll -> "combat"
   Text.Result -> Set text to "Normal: " & DiceRoll.DiceResult("combat", 0) & " / Cursed: " & DiceRoll.DiceResult("combat", 1)
 
 Event: Curse lifts
-  Action: DiceRoll -> Setup: Reset Die Weights -> "combat", 1
+  Action: DiceRoll -> Reset Weights -> "combat", 1
   // Cursed die reverts to uniform (all weights = 1.0)
 ```
 
@@ -968,13 +959,13 @@ Event: Curse lifts
 
 ```
 Event: Combat round starts
-  Action: DiceRoll -> Setup: Create Pool -> "attack", 3, 6, 5
-  Action: DiceRoll -> Setup: Create Pool -> "defense", 2, 6, 4
-  Action: DiceRoll -> Threshold: Set Threshold Base -> 6
+  Action: DiceRoll -> Create Pool -> "attack", 3, 6, 5
+  Action: DiceRoll -> Create Pool -> "defense", 2, 6, 4
+  Action: DiceRoll -> Set Threshold Base -> 6
 
 Event: Player attacks
-  Action: DiceRoll -> Combat: Roll -> "attack"
-  Action: DiceRoll -> Combat: Roll -> "defense"
+  Action: DiceRoll -> Roll -> "attack"
+  Action: DiceRoll -> Roll -> "defense"
   // Both fire their own triggers
 
 Event: DiceRoll -> On Threshold Met for pool ""
@@ -1001,7 +992,7 @@ Event: DiceRoll -> On Threshold Failed for pool ""
 
 **Gacha games** use hard/soft pity systems to balance fairness. DiceRoll removes manual pity implementation; miss counters persist across sessions and trigger displays update in real time.
 
-**Deck builders** can model drawn cards as dice with weights. High-frequency cards have higher weights; rare cards lower. Redrawing is `Reroll Misses`; the pool shrinks as cards are played.
+**Deck builders** can model drawn cards as dice with weights. High-frequency cards have higher weights; rare cards lower. Redrawing is `Reroll` in Misses mode; the pool shrinks as cards are played.
 
 **Puzzle games** use threshold as a score gate. Falling short by a few points triggers a "close but not quite" message; exceeding threshold by a margin unlocks bonus rewards. Weights represent board state modifiers (combo bonuses, power-ups).
 
@@ -1073,15 +1064,22 @@ diceroll.Roll("combat");
 // Action: Set Die Weight > "combat", 0, 6, 2
 diceroll.SetDieWeight("combat", 0, 6, 2);
 
-// Action: Set Pool Die Count > "combat", 5, 4
+// Action: Resize Pool > "combat", 5, 4 (file is a.SetPoolDieCount.js)
 diceroll.SetPoolDieCount("combat", 5, 4);
+
+// Action: Configure Pity > "banner", enabled, hard cap 90, soft start 74
+diceroll.ConfigurePity("banner", true, 90, 74);
+
+// Action: Reset Weights > "combat", -1 (reset every die)
+diceroll.ResetWeights("combat", -1);
 ```
 
-**Combo Parameters** - If a parameter is a combo (dropdown), it arrives as a **0-based index**, not the label:
+**Combo Parameters** - If a parameter is a combo (dropdown), it arrives as a **0-based index**, not the label. The **Reroll** action's *What To Reroll* is the only combo you commonly pass from script: `0` = Misses, `1` = Hits, `2` = Single die.
 
 ```javascript
-// When passing to an action expecting a combo, pass the string value, not index:
-// (Most combo actions in DiceRoll are internal; usually you don't pass combos to scripts)
+diceroll.Reroll("combat", 0);        // reroll misses (re-evaluates threshold)
+diceroll.Reroll("combat", 1);        // reroll hits   (re-evaluates threshold)
+diceroll.Reroll("combat", 2, 0);     // reroll the single die at index 0
 ```
 
 ### Reading State from Script
@@ -1251,9 +1249,7 @@ class GachaSimulator {
   initializeBanner() {
     // Create pool: 1 d100, targeting 1 (1% base rate)
     this.diceroll.CreatePool("banner", 1, 100, 1);
-    this.diceroll.EnablePity("banner");
-    this.diceroll.SetHardPityCap("banner", 90);
-    this.diceroll.SetSoftPityStart("banner", 74);
+    this.diceroll.ConfigurePity("banner", true, 90, 74);
     this.pullCount = 0;
     this.rareCount = 0;
   }
@@ -1322,9 +1318,9 @@ DiceRoll handles pool mechanics internally using C3's built-in random. **Advance
 Use this quick setup when combining both addons in a new project:
 
 1. Add both plugins to the project: **DiceRoll** and **Advanced Random**.
-2. Create your pool normally with DiceRoll (`Create Pool` / `Create Pool From JSON`).
+2. Create your pool normally with DiceRoll (`Create Pool` / `Create Pool (from JSON)`).
 3. Set an Advanced Random seed at a deterministic boundary (new run, encounter start, daily challenge start).
-4. Feed Advanced Random expressions directly into DiceRoll actions (`Set Die Weight`, `Set Pool Die Count`, `Force Roll Result`).
+4. Feed Advanced Random expressions directly into DiceRoll actions (`Set Die Weight`, `Resize Pool`, `Force Die Result`).
 5. Read DiceRoll probability expressions immediately after weight changes to refresh UI.
 
 Example event flow:
@@ -1371,8 +1367,8 @@ DiceRoll does not use Advanced Random's RNG for its own rolls. The connection is
 |---|---|---|
 | Bias a die face | `Set Die Weight` | `AdvancedRandom.normal(mean, stdDev)` |
 | Shift face weights over time | `Set Die Weight` in a loop | `AdvancedRandom.perlin(face * 0.1, time * 0.05)` |
-| Guarantee a tutorial outcome | `Force Roll Result` | `AdvancedRandom.random(1, 6)` with fixed seed |
-| Seeded pool size for a run | `Set Pool Die Count` | `AdvancedRandom.random(2, 8)` with run seed |
+| Guarantee a tutorial outcome | `Force Die Result` | `AdvancedRandom.random(1, 6)` with fixed seed |
+| Seeded pool size for a run | `Resize Pool` | `AdvancedRandom.random(2, 8)` with run seed |
 | Bias a specific die differently each room | `Set Die Weight` | `AdvancedRandom.random(0.5, 2.5)` after re-seeding |
 
 ### Why Integrate?
@@ -1403,7 +1399,7 @@ Event: Player equips "Lucky Die"
   // Clamp to 0.1 minimum — weight of 0 would effectively remove the face
 
 Event: Player unequips "Lucky Die"
-  Action: DiceRoll -> Reset Die Weights -> "combat", 0
+  Action: DiceRoll -> Reset Weights -> "combat", 0
 ```
 
 For pools with more dice or faces, drive this with a `Repeat` loop using `loopindex + 1` as the face value.
@@ -1429,26 +1425,26 @@ Event: New run starts
 
 #### Pattern 3: Seeded Tutorial / Scripted Demo Sequence
 
-Fix a seed before a scripted sequence, then use `Force Roll Result` with Advanced Random expressions to produce the same predetermined outcomes regardless of underlying RNG state.
+Fix a seed before a scripted sequence, then use `Force Die Result` with Advanced Random expressions to produce the same predetermined outcomes regardless of underlying RNG state.
 
 ```
 Event: Tutorial: "Show a critical hit"
   Action: AdvancedRandom -> Set seed -> "tutorial_crit_demo"
   // Force die 0 to show 6, die 1 to show 6
-  Action: DiceRoll -> Force Roll Result -> "tutorial_dice", 0, 6
-  Action: DiceRoll -> Force Roll Result -> "tutorial_dice", 1, 6
+  Action: DiceRoll -> Force Die Result -> "tutorial_dice", 0, 6
+  Action: DiceRoll -> Force Die Result -> "tutorial_dice", 1, 6
   Text.Hint -> Set text to "You rolled double 6! That's a critical hit."
 
 Event: Tutorial: "Show a near-miss"
   Action: AdvancedRandom -> Set seed -> "tutorial_near_miss"
   // Force all dice to value 5 — one short of target 6
-  Action: DiceRoll -> Force Roll Result -> "tutorial_dice", 0, 5
-  Action: DiceRoll -> Force Roll Result -> "tutorial_dice", 1, 5
-  Action: DiceRoll -> Force Roll Result -> "tutorial_dice", 2, 5
+  Action: DiceRoll -> Force Die Result -> "tutorial_dice", 0, 5
+  Action: DiceRoll -> Force Die Result -> "tutorial_dice", 1, 5
+  Action: DiceRoll -> Force Die Result -> "tutorial_dice", 2, 5
   Text.Hint -> Set text to "So close! You needed 6s."
 ```
 
-**Note:** `Force Roll Result` fires `OnRollCompleted` but does not re-evaluate the threshold. Use regular `Roll` after the tutorial ends.
+**Note:** `Force Die Result` fires `OnRollCompleted` but does not re-evaluate the threshold. Use regular `Roll` after the tutorial ends.
 
 #### Pattern 4: Perlin Noise Weight Drift (Hot/Cold Streaks)
 
@@ -1489,7 +1485,7 @@ Event: Enter treasure room (apply loot luck)
   Text.LootOdds -> Set text to int(DiceRoll.TargetHitProbability("loot") * 100) & "% drop chance"
 
 Event: Leave treasure room (restore normal weights)
-  Action: DiceRoll -> Reset Die Weights -> "loot", 0
+  Action: DiceRoll -> Reset Weights -> "loot", 0
   Text.LootOdds -> Set text to int(DiceRoll.TargetHitProbability("loot") * 100) & "% drop chance"
 ```
 
@@ -1511,7 +1507,7 @@ Event: Encounter begins
   Text.HitChance -> Set text to int(DiceRoll.TargetHitProbability("combat") * 100) & "% hit chance"
 
 Event: Encounter ends
-  Action: DiceRoll -> Reset All Weights -> "combat"
+  Action: DiceRoll -> Reset Weights -> "combat", -1
 ```
 
 Players who replay the same encounter always face the same distribution. Changing `EncounterID` produces a different but reproducible bias.
@@ -1658,7 +1654,7 @@ Event: Player crafts item
   Text.Odds -> Set text to "Craft success: " & int(DiceRoll.TargetHitProbability("crafting") * 100) & "%"
 ```
 
-**Note:** Reset die weights after each craft so material quality doesn't stack across attempts. `Reset Die Weights` restores face 6 to weight 1.0.
+**Note:** Reset die weights after each craft so material quality doesn't stack across attempts. `Reset Weights` restores face 6 to weight 1.0.
 
 #### Pattern 12: Rubber-Band Difficulty Assist
 
@@ -1680,7 +1676,7 @@ Event: Player loses a round
 
 Event: Player wins a round
   Set ConsecutiveLosses to 0
-  Action: DiceRoll -> Reset Die Weights -> "combat", 0
+  Action: DiceRoll -> Reset Weights -> "combat", 0
   // Assist removed immediately
 ```
 
@@ -1720,7 +1716,7 @@ Event: Player draws a card
 
 Event: Deck reshuffled
   Set DrawnCards to [false, false, false, false, false, false]
-  Action: DiceRoll -> Reset Die Weights -> "hand", 0
+  Action: DiceRoll -> Reset Weights -> "hand", 0
 ```
 
 **Note:** The AR normal variance on remaining faces gives a slight organic shuffle feel. Cards drawn earlier in the session won't feel identical every time even when the remaining pool is the same size.
@@ -1771,7 +1767,7 @@ Event: Player collects a relic
 
 Event: New game / relic reset
   Set RelicCount to 0
-  Action: DiceRoll -> Reset Die Weights -> "combat", 0
+  Action: DiceRoll -> Reset Weights -> "combat", 0
 ```
 
 **Note:** Using `DiceRoll.DieWeight` to read the current weight before adding ensures bonuses stack multiplicatively with themselves across multiple relic pickups. The `min()` cap prevents absurd late-game probabilities.
@@ -1804,14 +1800,14 @@ Event: Player enters a zone
   Call ApplyZoneLootWeights(CurrentZone)
 
 Event: Player leaves a zone
-  Action: DiceRoll -> Reset All Weights -> "loot"
+  Action: DiceRoll -> Reset Weights -> "loot", -1
 ```
 
 **Note:** The `ZoneMean` is derived from the seed rather than hard-coded, so a designer adding a new zone only needs to assign it a unique zone ID string — the weight curve emerges automatically from the seed.
 
 ### Key Limitations
 
-- **DiceRoll's own rolls do not use Advanced Random's RNG.** Seeding Advanced Random only affects expressions you evaluate and pass to DiceRoll. DiceRoll's `Roll` action uses its own internal random, which is not seeded by Advanced Random. If you need fully seeded rolls, use `Force Roll Result` with Advanced Random expressions instead of calling `Roll`.
+- **DiceRoll's own rolls do not use Advanced Random's RNG.** Seeding Advanced Random only affects expressions you evaluate and pass to DiceRoll. DiceRoll's `Roll` action uses its own internal random, which is not seeded by Advanced Random. If you need fully seeded rolls, use `Force Die Result` with Advanced Random expressions instead of calling `Roll`.
 
 - **Re-seeding resets the sequence.** Calling `Set seed` in the middle of a game resets Advanced Random's internal sequence. Weight values generated after the re-seed will be different from values generated before it. If weights need to stay stable across a session, generate and store them at setup time rather than re-computing on each roll.
 
@@ -1843,7 +1839,7 @@ DiceRoll.SetPoolDieCount("pool", int(AdvancedRandom.random(minDice, maxDice + 1)
 
 - **Store weights, not seeds, when saving.** The weights DiceRoll holds are already in `_saveToJson`. There is no need to save the Advanced Random seed separately unless you need to regenerate weights after a load. If you do need to regenerate, save the seed as a game variable.
 
-- **Use `Reset Die Weights` / `Reset All Weights` to clean up.** When an enchantment ends or an encounter resets, always call the reset action. This ensures probability expressions reflect the real baseline rather than leftover AR-generated weights.
+- **Use `Reset Weights` to clean up.** When an enchantment ends or an encounter resets, always call the reset action (die index `-1` resets every die). This ensures probability expressions reflect the real baseline rather than leftover AR-generated weights.
 
 - **Show probability feedback.** After any `Set Die Weight` call, `DiceRoll.TargetHitProbability` immediately reflects the new distribution. Always update your odds display in the same event group where you apply weights.
 
@@ -1859,7 +1855,7 @@ DiceRoll.SetPoolDieCount("pool", int(AdvancedRandom.random(minDice, maxDice + 1)
 
 - **Threshold is not automatic advancement.** `Advance Threshold` must be called explicitly by your event sheet. DiceRoll does not auto-advance; that decision belongs in game logic.
 
-- **Rerolling updates threshold.** `Reroll Misses` and `Reroll Hits` both re-evaluate the threshold, so `OnThresholdMet` / `OnThresholdFailed` can fire again on a reroll. `Reroll Die` (single die) does NOT re-evaluate.
+- **Rerolling updates threshold.** `Reroll` in **Misses** or **Hits** mode re-evaluates the threshold, so `OnThresholdMet` / `OnThresholdFailed` can fire again on a reroll. **Single die** mode refreshes the result values (so `IsThresholdMet` stays accurate) but fires only `OnDieRerolled` — it does not fire the threshold triggers.
 
 - **Pity persists; misses do not reset automatically.** After hard pity fires (triggering `OnPityActivated`), the miss counter resets internally. But if you disable pity and re-enable it later, the counter resumes from where it was.
 
@@ -1867,7 +1863,7 @@ DiceRoll.SetPoolDieCount("pool", int(AdvancedRandom.random(minDice, maxDice + 1)
 
 - **Probability expressions assume uniform face values.** `AtLeastHitProbability` and `ExactHitProbability` use binomial math and only work on pools where all dice have the same face count. Mixed-face or weighted pools return 0 or approximations.
 
-- **JSON pool definitions must include `id`.** `Create Pool From JSON` requires the `id` field. Other fields are optional and fall back to defaults.
+- **JSON pool definitions must include `id`.** `Create Pool (from JSON)` requires the `id` field. Other fields are optional and fall back to defaults.
 
 - **Empty pool ID means "any pool" in triggers.** Leaving the pool ID parameter blank in a trigger condition catches all pools. This is useful for global callbacks but can hide logic if misused.
 

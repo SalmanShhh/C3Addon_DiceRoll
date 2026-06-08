@@ -1,12 +1,12 @@
 export const config = {
-  listName: "Setup: Set Die Weight",
-  displayText: "Set pool {0} die {1} face {2} weight to {3}",
-  description: "Sets the weight for a specific die face",
+  listName: "Set Die Weight",
+  displayText: "Set pool [b]{0}[/b] die {1} face {2} weight to {3}",
+  description: "Bias a single face on a single die. Weight 1.0 is normal, 2.0 is twice as likely, 0.5 is half as likely.",
   params: [
     {
       id: "poolId",
       name: "Pool ID",
-      desc: "The pool to modify",
+      desc: "The pool to modify (leave blank for the active pool)",
       type: "string",
       initialValue: '"pool1"',
     },

@@ -1,12 +1,12 @@
 export const config = {
-  listName: "Setup: Set Active Pool",
-  displayText: "Set active pool to {0}",
-  description: "Designates a pool as the active pool for trigger expressions",
+  listName: "Set Active Pool",
+  displayText: "Set active pool to [b]{0}[/b]",
+  description: "Designate the default pool. Actions and expressions with a blank pool ID then target this pool.",
   params: [
     {
       id: "poolId",
       name: "Pool ID",
-      desc: "The pool to activate",
+      desc: "The pool to make active",
       type: "string",
       initialValue: '"pool1"',
     },

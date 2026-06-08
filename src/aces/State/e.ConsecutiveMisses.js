@@ -1,11 +1,11 @@
 export const config = {
   returnType: "number",
-  description: "Number of consecutive rolls without a target hit",
+  description: "Current number of consecutive rolls without a target hit (the pity counter).",
   params: [
     {
       id: "poolId",
       name: "Pool ID",
-      desc: "The pool to query (leave empty for active pool)",
+      desc: "The pool to query (leave blank for the active pool)",
       type: "string",
     },
   ],
@@ -14,6 +14,5 @@ export const config = {
 export const expose = false;
 
 export default function (poolId) {
-  const pool = poolId === "" ? this._activePoolId : poolId;
-  return this._getConsecutiveMisses(pool);
+  return this._getConsecutiveMisses(poolId);
 }

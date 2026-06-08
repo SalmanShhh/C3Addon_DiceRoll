@@ -1,7 +1,7 @@
 export const config = {
-  listName: "Setup: Create Pool",
-  displayText: "Create pool {0} with {1} d{2} targeting {3}",
-  description: "Creates a new pool with identical dice",
+  listName: "Create Pool",
+  displayText: "Create pool [b]{0}[/b] with {1} d{2} targeting {3}",
+  description: "Create a new pool of identical dice that roll together and share a target value.",
   params: [
     {
       id: "poolId",

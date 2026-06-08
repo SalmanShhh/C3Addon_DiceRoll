@@ -1,12 +1,12 @@
 export const config = {
-  listName: "Setup: Set Pool Die Count",
-  displayText: "Resize pool {0} to {1} d{2}",
-  description: "Resizes the pool to a specific die count and face count",
+  listName: "Resize Pool",
+  displayText: "Resize pool [b]{0}[/b] to {1} d{2}",
+  description: "Replace a pool's dice with a fresh set of identical dice. Resets all weights to uniform.",
   params: [
     {
       id: "poolId",
       name: "Pool ID",
-      desc: "The pool to modify",
+      desc: "The pool to modify (leave blank for the active pool)",
       type: "string",
       initialValue: '"pool1"',
     },
@@ -31,17 +31,7 @@ export const expose = true;
 
 export default function (poolId, diceCount, facesPerDie) {
   const pool = this._getPool(poolId);
-  if (pool) {
-    pool.dice = Array(diceCount).fill(facesPerDie);
-    
-    // Reinitialize weights for all dice (uniform)
-    pool.weights = [];
-    for (let i = 0; i < diceCount; i++) {
-      const newWeights = {};
-      for (let f = 1; f <= facesPerDie; f++) {
-        newWeights[f] = 1.0;
-      }
-      pool.weights.push(newWeights);
-    }
-  }
+  if (!pool) return;
+  pool.dice = Array(diceCount).fill(facesPerDie);
+  pool.weights = pool.dice.map(() => this._uniformWeights(facesPerDie));
 }

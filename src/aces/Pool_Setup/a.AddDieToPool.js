@@ -1,12 +1,12 @@
 export const config = {
-  listName: "Setup: Add Die To Pool",
-  displayText: "Add d{1} to pool {0}",
-  description: "Adds one die to the pool",
+  listName: "Add Die",
+  displayText: "Add a d{1} to pool [b]{0}[/b]",
+  description: "Append one die to a pool. The new die starts with uniform weights.",
   params: [
     {
       id: "poolId",
       name: "Pool ID",
-      desc: "The pool to modify",
+      desc: "The pool to modify (leave blank for the active pool)",
       type: "string",
       initialValue: '"pool1"',
     },
@@ -24,14 +24,7 @@ export const expose = true;
 
 export default function (poolId, facesPerDie) {
   const pool = this._getPool(poolId);
-  if (pool) {
-    pool.dice.push(facesPerDie);
-    
-    // Initialize weights for new die (uniform)
-    const newWeights = {};
-    for (let i = 1; i <= facesPerDie; i++) {
-      newWeights[i] = 1.0;
-    }
-    pool.weights.push(newWeights);
-  }
+  if (!pool) return;
+  pool.dice.push(facesPerDie);
+  pool.weights.push(this._uniformWeights(facesPerDie));
 }

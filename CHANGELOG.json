@@ -28,5 +28,10 @@
     "added": "",
     "changed": "",
     "fixed": ""
+  },
+  "1.1.0.0": {
+    "added": "Blank Pool ID now resolves to the active pool across every action and expression, not just expressions.",
+    "changed": "Reworked ACE names and display text to match Construct 3 conventions (removed redundant category prefixes). Combined Roll/Roll Active into Roll; Reroll Misses/Hits/Die into a single Reroll action with a mode dropdown; Reset Die Weights/Reset All Weights into Reset Weights (-1 = all dice); and Enable/Disable Pity plus the two pity setters into a single Configure Pity action. Removed the placeholder sample ACEs.",
+    "fixed": "Reroll Hits now re-evaluates the threshold and fires its triggers like Reroll Misses. Guarded the soft-pity boost against a divide-by-zero when the hard cap equals the soft start, and corrected DiceResult so a forced face value of 0 is no longer reported as a miss-read. Replaced leftover [FateCast] log prefixes with [DiceRoll]."
   }
 }

@@ -1,7 +1,7 @@
 export const config = {
-  listName: "Setup: Clear All Pools",
+  listName: "Clear All Pools",
   displayText: "Clear all pools",
-  description: "Destroys every registered pool",
+  description: "Destroy every pool and reset the shared threshold tier back to 0.",
   params: [],
 };
 

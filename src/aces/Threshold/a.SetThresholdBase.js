@@ -1,7 +1,7 @@
 export const config = {
-  listName: "Threshold: Set Threshold Base",
+  listName: "Set Threshold Base",
   displayText: "Set threshold base to {0}",
-  description: "Changes the base value for threshold calculations",
+  description: "Change the base value for threshold calculations (the per-tier step in escalating mode, or the divisor in cumulative mode).",
   params: [
     {
       id: "base",

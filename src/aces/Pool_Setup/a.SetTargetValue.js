@@ -1,12 +1,12 @@
 export const config = {
-  listName: "Setup: Set Target Value",
-  displayText: "Set pool {0} target value to {1}",
-  description: "Changes the target face value for a pool",
+  listName: "Set Target Value",
+  displayText: "Set pool [b]{0}[/b] target value to {1}",
+  description: "Change which face value counts as a hit. Probability expressions update immediately.",
   params: [
     {
       id: "poolId",
       name: "Pool ID",
-      desc: "The pool to modify",
+      desc: "The pool to modify (leave blank for the active pool)",
       type: "string",
       initialValue: '"pool1"',
     },
@@ -24,7 +24,5 @@ export const expose = true;
 
 export default function (poolId, targetValue) {
   const pool = this._getPool(poolId);
-  if (pool) {
-    pool.targetValue = targetValue;
-  }
+  if (pool) pool.targetValue = targetValue;
 }

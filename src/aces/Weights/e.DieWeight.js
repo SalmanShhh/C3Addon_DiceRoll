@@ -1,11 +1,11 @@
 export const config = {
   returnType: "number",
-  description: "Weight value for a specific die face",
+  description: "The current weight of a specific face on a specific die.",
   params: [
     {
       id: "poolId",
       name: "Pool ID",
-      desc: "The pool to query",
+      desc: "The pool to query (leave blank for the active pool)",
       type: "string",
     },
     {

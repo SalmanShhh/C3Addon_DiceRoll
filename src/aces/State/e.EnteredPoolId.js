@@ -1,6 +1,6 @@
 export const config = {
   returnType: "string",
-  description: "The ID of the pool that last fired a trigger",
+  description: "The ID of the pool whose roll or reroll most recently fired a trigger.",
   params: [],
 };
 

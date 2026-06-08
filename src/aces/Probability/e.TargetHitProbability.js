@@ -1,11 +1,11 @@
 export const config = {
   returnType: "number",
-  description: "Probability of at least one die showing the target value (0-1)",
+  description: "Live probability (0-1) of at least one die hitting the target, accounting for weights and any active soft pity boost.",
   params: [
     {
       id: "poolId",
       name: "Pool ID",
-      desc: "The pool to analyze (leave empty for active pool)",
+      desc: "The pool to analyze (leave blank for the active pool)",
       type: "string",
     },
   ],
@@ -14,6 +14,5 @@ export const config = {
 export const expose = false;
 
 export default function (poolId) {
-  const pool = poolId === "" ? this._activePoolId : poolId;
-  return this._calculateTargetHitProbability(pool);
+  return this._calculateTargetHitProbability(poolId);
 }

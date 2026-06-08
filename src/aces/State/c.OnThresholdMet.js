@@ -1,13 +1,13 @@
 export const config = {
-  listName: "On Threshold Met",
-  displayText: "On threshold met for pool {0}",
-  description: "Triggered when a roll meets the current threshold",
+  listName: "On threshold met",
+  displayText: "On threshold met for pool [b]{0}[/b]",
+  description: "Triggered when a roll's qualifying total reaches the current threshold. Leave the pool ID blank to match any pool.",
   isTrigger: true,
   params: [
     {
       id: "poolId",
       name: "Pool ID",
-      desc: "Filter by pool ID (leave empty for any pool)",
+      desc: "Match only this pool (leave blank for any pool)",
       type: "string",
       initialValue: '""',
     },
@@ -17,6 +17,5 @@ export const config = {
 export const expose = false;
 
 export default function (poolId) {
-  if (poolId !== "" && this._lastTriggeredPoolId !== poolId) return false;
-  return true;
+  return poolId === "" || this._lastTriggeredPoolId === poolId;
 }

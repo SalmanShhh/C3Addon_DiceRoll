@@ -1,11 +1,18 @@
 <img src="./src/icon.svg" width="100" /><br>
 # DiceRoll
 <i>Dice pool engine supporting named pools of mixed-face dice, per-face weighting, target-value hit tracking, escalating or cumulative threshold evaluation, and hard/soft pity systems. Exposes live probability expressions (hit chance, exact/at-least distributions, pity-adjusted rates), selective rerolls (misses, hits, single die).</i> <br>
-### Version 1.0.0.4
+### Version 1.1.0.0
 
-[<img src="https://placehold.co/200x50/4493f8/FFF?text=Download&font=montserrat" width="200"/>](https://github.com/SalmanShhh/C3Addon_DiceRoll/releases/download/salmanshh_diceroll-1.0.0.4.c3addon/salmanshh_diceroll-1.0.0.4.c3addon)
+[<img src="https://placehold.co/200x50/4493f8/FFF?text=Download&font=montserrat" width="200"/>](https://github.com/SalmanShhh/C3Addon_DiceRoll/releases/download/salmanshh_diceroll-1.1.0.0.c3addon/salmanshh_diceroll-1.1.0.0.c3addon)
 <br>
 <sub> [See all releases](https://github.com/SalmanShhh/C3Addon_DiceRoll/releases) </sub> <br>
+
+#### What's New in 1.1.0.0
+- **Added:** Blank Pool ID now resolves to the active pool across every action and expression, not just expressions.
+- **Changed:** Reworked ACE names and display text to match Construct 3 conventions (removed redundant category prefixes). Combined Roll/Roll Active into Roll; Reroll Misses/Hits/Die into a single Reroll action with a mode dropdown; Reset Die Weights/Reset All Weights into Reset Weights (-1 = all dice); and Enable/Disable Pity plus the two pity setters into a single Configure Pity action. Removed the placeholder sample ACEs.
+- **Fixed:** Reroll Hits now re-evaluates the threshold and fires its triggers like Reroll Misses. Guarded the soft-pity boost against a divide-by-zero when the hard cap equals the soft start, and corrected DiceResult so a forced face value of 0 is no longer reported as a miss-read. Replaced leftover [FateCast] log prefixes with [DiceRoll].
+
+<sub>[View full changelog](#changelog)</sub>
 
 ---
 <b><u>Author:</u></b> SalmanShh <br>
@@ -53,76 +60,71 @@ npm run dev
 ## Actions
 | Action | Description | Params
 | --- | --- | --- |
-| Pity: Disable Pity | Deactivates the pity system for a pool | Pool ID             *(string)* <br> |
-| Pity: Enable Pity | Activates the pity system for a pool | Pool ID             *(string)* <br> |
-| Pity: Set Hard Pity Cap | Sets the consecutive miss threshold for hard pity guarantee | Pool ID             *(string)* <br>Hard Pity Cap             *(number)* <br> |
-| Pity: Set Soft Pity Start | Sets the consecutive miss threshold for soft pity boost | Pool ID             *(string)* <br>Soft Pity Start             *(number)* <br> |
-| Setup: Add Die To Pool | Adds one die to the pool | Pool ID             *(string)* <br>Faces Per Die             *(number)* <br> |
-| Setup: Clear All Pools | Destroys every registered pool |  |
-| Setup: Create Pool | Creates a new pool with identical dice | Pool ID             *(string)* <br>Dice Count             *(number)* <br>Faces Per Die             *(number)* <br>Target Value             *(number)* <br> |
-| Setup: Create Pool From JSON | Creates a pool from a JSON definition | JSON             *(string)* <br> |
-| Setup: Destroy Pool | Removes a pool and all its state | Pool ID             *(string)* <br> |
-| Setup: Remove Die From Pool | Removes a die from the pool by index | Pool ID             *(string)* <br>Die Index             *(number)* <br> |
-| Setup: Set Active Pool | Designates a pool as the active pool for trigger expressions | Pool ID             *(string)* <br> |
-| Setup: Set Pool Die Count | Resizes the pool to a specific die count and face count | Pool ID             *(string)* <br>Dice Count             *(number)* <br>Faces Per Die             *(number)* <br> |
-| Setup: Set Target Value | Changes the target face value for a pool | Pool ID             *(string)* <br>Target Value             *(number)* <br> |
-| Combat: Force Roll Result | Sets a die to a fixed value without rolling | Pool ID             *(string)* <br>Die Index             *(number)* <br>Value             *(number)* <br> |
-| Combat: Reroll Die | Rerolls a single die without re-evaluating threshold | Pool ID             *(string)* <br>Die Index             *(number)* <br> |
-| Combat: Reroll Hits | Rerolls every die that showed the target value | Pool ID             *(string)* <br> |
-| Combat: Reroll Misses | Rerolls every die that didn't show the target value | Pool ID             *(string)* <br> |
-| Combat: Roll | Rolls all dice in the pool and evaluates threshold | Pool ID             *(string)* <br> |
-| Combat: Roll Active | Rolls the pool set by Set Active Pool |  |
-| Threshold: Advance Threshold | Increases the threshold tier (escalating mode) |  |
-| Threshold: Set Threshold Base | Changes the base value for threshold calculations | Base Value             *(number)* <br> |
-| Setup: Reset All Weights | Resets all dice in a pool to uniform weights | Pool ID             *(string)* <br> |
-| Setup: Reset Die Weights | Resets a die to uniform weights (all 1.0) | Pool ID             *(string)* <br>Die Index             *(number)* <br> |
-| Setup: Set Die Weight | Sets the weight for a specific die face | Pool ID             *(string)* <br>Die Index             *(number)* <br>Face Value             *(number)* <br>Weight             *(number)* <br> |
-| Setup: Set Die Weights From JSON | Sets all face weights for a die from JSON object | Pool ID             *(string)* <br>Die Index             *(number)* <br>JSON             *(string)* <br> |
-| Sample Action | This is a sample action | Param1             *(string)* <br> |
+| Configure Pity | Enable or disable pity and set the hard/soft thresholds in one step. Soft start should be less than the hard cap. | Pool ID             *(string)* <br>Enabled             *(boolean)* <br>Hard Pity Cap             *(number)* <br>Soft Pity Start             *(number)* <br> |
+| Add Die | Append one die to a pool. The new die starts with uniform weights. | Pool ID             *(string)* <br>Faces Per Die             *(number)* <br> |
+| Clear All Pools | Destroy every pool and reset the shared threshold tier back to 0. |  |
+| Create Pool | Create a new pool of identical dice that roll together and share a target value. | Pool ID             *(string)* <br>Dice Count             *(number)* <br>Faces Per Die             *(number)* <br>Target Value             *(number)* <br> |
+| Create Pool (from JSON) | Create a pool from a JSON definition. Supports mixed-face dice and per-pool pity settings. The JSON must include an "id". | JSON             *(string)* <br> |
+| Destroy Pool | Remove a pool and all of its state. Safe to call on a pool that does not exist. | Pool ID             *(string)* <br> |
+| Remove Die | Remove a die from a pool by index, together with its weights. | Pool ID             *(string)* <br>Die Index             *(number)* <br> |
+| Set Active Pool | Designate the default pool. Actions and expressions with a blank pool ID then target this pool. | Pool ID             *(string)* <br> |
+| Resize Pool | Replace a pool's dice with a fresh set of identical dice. Resets all weights to uniform. | Pool ID             *(string)* <br>Dice Count             *(number)* <br>Faces Per Die             *(number)* <br> |
+| Set Target Value | Change which face value counts as a hit. Probability expressions update immediately. | Pool ID             *(string)* <br>Target Value             *(number)* <br> |
+| Force Die Result | Set a die to a fixed value without rolling. Useful for tutorials and scripted sequences. Does not re-evaluate the threshold. | Pool ID             *(string)* <br>Die Index             *(number)* <br>Value             *(number)* <br> |
+| Reroll | Reroll part of the last roll: only the misses, only the hits, or a single die by index. | Pool ID             *(string)* <br>What To Reroll             *(combo)* <br>Die Index             *(number)* <br> |
+| Roll | Roll every die in a pool, then evaluate the threshold and fire triggers. Leave the pool ID blank to roll the active pool. | Pool ID             *(string)* <br> |
+| Advance Threshold | Move to the next tier in escalating-tier mode, raising the bar a roll must clear. Has no effect in cumulative-multiples mode. |  |
+| Set Threshold Base | Change the base value for threshold calculations (the per-tier step in escalating mode, or the divisor in cumulative mode). | Base Value             *(number)* <br> |
+| Reset Weights | Reset a die to uniform weights (all 1.0). Use a die index of -1 to reset every die in the pool. | Pool ID             *(string)* <br>Die Index             *(number)* <br> |
+| Set Die Weight | Bias a single face on a single die. Weight 1.0 is normal, 2.0 is twice as likely, 0.5 is half as likely. | Pool ID             *(string)* <br>Die Index             *(number)* <br>Face Value             *(number)* <br>Weight             *(number)* <br> |
+| Set Die Weights (from JSON) | Set every face weight of a die at once from a JSON object whose keys are face values and values are weights. | Pool ID             *(string)* <br>Die Index             *(number)* <br>JSON             *(string)* <br> |
 
 
 ---
 ## Conditions
 | Condition | Description | Params
 | --- | --- | --- |
-| On Die Rerolled | Triggered after a single die is rerolled | Pool ID *(string)* <br> |
-| On Pity Activated | Triggered when hard pity forces a guaranteed hit | Pool ID *(string)* <br> |
-| On Roll Completed | Triggered when a pool finishes rolling | Pool ID *(string)* <br> |
-| On Soft Pity Entered | Triggered when soft pity boost activates | Pool ID *(string)* <br> |
-| On Target Hit | Triggered when a roll results in at least one target hit | Pool ID *(string)* <br> |
-| On Threshold Failed | Triggered when a roll fails to meet the threshold | Pool ID *(string)* <br> |
-| On Threshold Met | Triggered when a roll meets the current threshold | Pool ID *(string)* <br> |
-| Pool Exists | True if a pool with the given ID has been created | Pool ID *(string)* <br> |
-| Sample Condition | This is a sample condition |  |
+| On die rerolled | Triggered after a single die is rerolled. Leave the pool ID blank to match any pool. | Pool ID *(string)* <br> |
+| On hard pity activated | Triggered when hard pity forces a guaranteed hit on this roll. Leave the pool ID blank to match any pool. | Pool ID *(string)* <br> |
+| On roll completed | Triggered after a pool finishes a roll or a misses/hits reroll. Leave the pool ID blank to match any pool. | Pool ID *(string)* <br> |
+| On soft pity entered | Triggered the first roll on which the soft pity boost becomes active for a pool. Leave the pool ID blank to match any pool. | Pool ID *(string)* <br> |
+| On target hit | Triggered when a roll lands at least one die on the target value. Leave the pool ID blank to match any pool. | Pool ID *(string)* <br> |
+| On threshold failed | Triggered when a roll's qualifying total falls short of the current threshold. Leave the pool ID blank to match any pool. | Pool ID *(string)* <br> |
+| On threshold met | Triggered when a roll's qualifying total reaches the current threshold. Leave the pool ID blank to match any pool. | Pool ID *(string)* <br> |
+| Pool exists | True if a pool with the given ID has been created. Invert to test that it does not exist. | Pool ID *(string)* <br> |
 
 
 ---
 ## Expressions
 | Expression | Description | Return Type | Params
 | --- | --- | --- | --- |
-| AdjustedTargetProbability | Target hit probability adjusted for current pity state (0-1) | number | Pool ID *(string)* <br> | 
-| AtLeastHitProbability | Probability of at least N dice showing the target value (0-1) | number | Pool ID *(string)* <br>Count *(number)* <br> | 
-| ExactHitProbability | Probability of exactly N dice showing the target value (0-1) | number | Pool ID *(string)* <br>Count *(number)* <br> | 
-| TargetHitProbability | Probability of at least one die showing the target value (0-1) | number | Pool ID *(string)* <br> | 
-| ConsecutiveMisses | Number of consecutive rolls without a target hit | number | Pool ID *(string)* <br> | 
-| CurrentThreshold | The current threshold value | number |  | 
-| CurrentThresholdTier | The current threshold tier | number |  | 
-| DiceCount | Returns the number of dice in the specified pool. Use with a Repeat loop and DiceResult to iterate all results. | number | Pool ID *(string)* <br> | 
-| DiceResult | Face value of a die by index | number | Pool ID *(string)* <br>Die Index *(number)* <br> | 
-| EnteredPoolId | The ID of the pool that last fired a trigger | string |  | 
-| HardPityFired | 1 if hard pity fired on the last roll, 0 otherwise | number | Pool ID *(string)* <br> | 
-| IsThresholdMet | 1 if threshold was met on last roll, 0 otherwise | number | Pool ID *(string)* <br> | 
-| QualifyingTotal | Sum of qualifying dice (same as target hit sum) | number | Pool ID *(string)* <br> | 
-| RollSum | Sum of all dice in the last roll | number | Pool ID *(string)* <br> | 
-| SoftPityActive | 1 if soft pity was active on the last roll, 0 otherwise | number | Pool ID *(string)* <br> | 
-| TargetHitCount | Number of dice that showed the target value | number | Pool ID *(string)* <br> | 
-| TargetHitSum | Sum of face values of dice that showed the target value | number | Pool ID *(string)* <br> | 
-| DieWeight | Weight value for a specific die face | number | Pool ID *(string)* <br>Die Index *(number)* <br>Face Value *(number)* <br> | 
-| SampleExpression | This is a sample expression | string |  | 
+| AdjustedTargetProbability | Target hit probability (0-1) adjusted for the current pity state: 1.0 at the hard cap, boosted during soft pity, base rate otherwise. | number | Pool ID *(string)* <br> | 
+| AtLeastHitProbability | Probability (0-1) of at least N dice hitting the target. Uniform pools only; mixed-face pools return 0. | number | Pool ID *(string)* <br>Count *(number)* <br> | 
+| ExactHitProbability | Probability (0-1) of exactly N dice hitting the target. Uniform pools only; mixed-face pools return 0. | number | Pool ID *(string)* <br>Count *(number)* <br> | 
+| TargetHitProbability | Live probability (0-1) of at least one die hitting the target, accounting for weights and any active soft pity boost. | number | Pool ID *(string)* <br> | 
+| ConsecutiveMisses | Current number of consecutive rolls without a target hit (the pity counter). | number | Pool ID *(string)* <br> | 
+| CurrentThreshold | The current threshold value a qualifying total must reach to pass. | number |  | 
+| CurrentThresholdTier | The current threshold tier (escalating-tier mode). Starts at 0. | number |  | 
+| DiceCount | Number of dice in a pool. Pair with a Repeat loop and DiceResult to read every die. | number | Pool ID *(string)* <br> | 
+| DiceResult | Face value shown by a die in the last roll, by index. | number | Pool ID *(string)* <br>Die Index *(number)* <br> | 
+| EnteredPoolId | The ID of the pool whose roll or reroll most recently fired a trigger. | string |  | 
+| HardPityFired | 1 if hard pity forced a hit on the last roll, 0 otherwise. | number | Pool ID *(string)* <br> | 
+| IsThresholdMet | 1 if the last roll met the threshold, 0 otherwise. | number | Pool ID *(string)* <br> | 
+| QualifyingTotal | The value compared against the threshold (the sum of the hit dice). | number | Pool ID *(string)* <br> | 
+| RollSum | Sum of all dice face values from the last roll (hits and misses). | number | Pool ID *(string)* <br> | 
+| SoftPityActive | 1 if the soft pity boost was active on the last roll, 0 otherwise. | number | Pool ID *(string)* <br> | 
+| TargetHitCount | How many dice showed the target value on the last roll. | number | Pool ID *(string)* <br> | 
+| TargetHitSum | Sum of the face values of dice that hit the target on the last roll. | number | Pool ID *(string)* <br> | 
+| DieWeight | The current weight of a specific face on a specific die. | number | Pool ID *(string)* <br>Die Index *(number)* <br>Face Value *(number)* <br> | 
 
 
 ---
 ## Changelog
+
+**1.1.0.0**
+- **Added:** Blank Pool ID now resolves to the active pool across every action and expression, not just expressions.
+- **Changed:** Reworked ACE names and display text to match Construct 3 conventions (removed redundant category prefixes). Combined Roll/Roll Active into Roll; Reroll Misses/Hits/Die into a single Reroll action with a mode dropdown; Reset Die Weights/Reset All Weights into Reset Weights (-1 = all dice); and Enable/Disable Pity plus the two pity setters into a single Configure Pity action. Removed the placeholder sample ACEs.
+- **Fixed:** Reroll Hits now re-evaluates the threshold and fires its triggers like Reroll Misses. Guarded the soft-pity boost against a divide-by-zero when the hard cap equals the soft start, and corrected DiceResult so a forced face value of 0 is no longer reported as a miss-read. Replaced leftover [FateCast] log prefixes with [DiceRoll].
 
 **1.0.0.4**
 

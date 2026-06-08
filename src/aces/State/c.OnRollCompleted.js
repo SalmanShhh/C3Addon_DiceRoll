@@ -1,13 +1,13 @@
 export const config = {
-  listName: "On Roll Completed",
-  displayText: "On roll completed for pool {0}",
-  description: "Triggered when a pool finishes rolling",
+  listName: "On roll completed",
+  displayText: "On roll completed for pool [b]{0}[/b]",
+  description: "Triggered after a pool finishes a roll or a misses/hits reroll. Leave the pool ID blank to match any pool.",
   isTrigger: true,
   params: [
     {
       id: "poolId",
       name: "Pool ID",
-      desc: "Filter by pool ID (leave empty for any pool)",
+      desc: "Match only this pool (leave blank for any pool)",
       type: "string",
       initialValue: '""',
     },
@@ -17,6 +17,5 @@ export const config = {
 export const expose = false;
 
 export default function (poolId) {
-  if (poolId === "") return true;
-  return this._lastTriggeredPoolId === poolId;
+  return poolId === "" || this._lastTriggeredPoolId === poolId;
 }

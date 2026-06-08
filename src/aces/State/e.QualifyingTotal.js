@@ -1,11 +1,11 @@
 export const config = {
   returnType: "number",
-  description: "Sum of qualifying dice (same as target hit sum)",
+  description: "The value compared against the threshold (the sum of the hit dice).",
   params: [
     {
       id: "poolId",
       name: "Pool ID",
-      desc: "The pool to query (leave empty for active pool)",
+      desc: "The pool to query (leave blank for the active pool)",
       type: "string",
     },
   ],
@@ -14,6 +14,5 @@ export const config = {
 export const expose = false;
 
 export default function (poolId) {
-  const pool = poolId === "" ? this._activePoolId : poolId;
-  return this._getQualifyingTotal(pool);
+  return this._getQualifyingTotal(poolId);
 }

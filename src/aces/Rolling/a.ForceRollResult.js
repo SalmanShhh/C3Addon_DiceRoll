@@ -1,12 +1,12 @@
 export const config = {
-  listName: "Combat: Force Roll Result",
-  displayText: "Force die {1} in pool {0} to show {2}",
-  description: "Sets a die to a fixed value without rolling",
+  listName: "Force Die Result",
+  displayText: "Force die {1} in pool [b]{0}[/b] to show {2}",
+  description: "Set a die to a fixed value without rolling. Useful for tutorials and scripted sequences. Does not re-evaluate the threshold.",
   params: [
     {
       id: "poolId",
       name: "Pool ID",
-      desc: "The pool containing the die",
+      desc: "The pool containing the die (leave blank for the active pool)",
       type: "string",
       initialValue: '"pool1"',
     },

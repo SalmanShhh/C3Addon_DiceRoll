@@ -1,12 +1,12 @@
 export const config = {
-  listName: "Setup: Destroy Pool",
-  displayText: "Destroy pool {0}",
-  description: "Removes a pool and all its state",
+  listName: "Destroy Pool",
+  displayText: "Destroy pool [b]{0}[/b]",
+  description: "Remove a pool and all of its state. Safe to call on a pool that does not exist.",
   params: [
     {
       id: "poolId",
       name: "Pool ID",
-      desc: "The pool to destroy",
+      desc: "The pool to destroy (leave blank for the active pool)",
       type: "string",
       initialValue: '"pool1"',
     },
