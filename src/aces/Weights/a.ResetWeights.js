@@ -1,19 +1,20 @@
 export const config = {
-  listName: "Reset Weights",
-  displayText: "Reset weights in pool [b]{0}[/b] (die {1}, -1 = all dice)",
-  description: "Reset a die to uniform weights (all 1.0). Use a die index of -1 to reset every die in the pool.",
+  listName: "Reset weights",
+  displayText: "Reset pool [b]{0}[/b] die {1} weights",
+  description: "Make every face equally likely again.",
   params: [
     {
       id: "poolId",
-      name: "Pool ID",
-      desc: "The pool to reset (leave blank for the active pool)",
+      name: "Pool",
+      desc: "Name of the pool. Leave blank to use the last pool rolled.",
       type: "string",
-      initialValue: '"pool1"',
+      autocompleteId: "salmanshh-diceroll-pool",
+      initialValue: '""',
     },
     {
       id: "dieIndex",
-      name: "Die Index",
-      desc: "Zero-based die index, or -1 to reset all dice",
+      name: "Die",
+      desc: "Number of the die, where 0 is the first die. Use -1 for every die.",
       type: "number",
       initialValue: "-1",
     },

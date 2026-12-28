@@ -30,8 +30,13 @@
     "fixed": ""
   },
   "1.1.0.0": {
-    "added": "Blank Pool ID now resolves to the active pool across every action and expression, not just expressions.",
-    "changed": "Reworked ACE names and display text to match Construct 3 conventions (removed redundant category prefixes). Combined Roll/Roll Active into Roll; Reroll Misses/Hits/Die into a single Reroll action with a mode dropdown; Reset Die Weights/Reset All Weights into Reset Weights (-1 = all dice); and Enable/Disable Pity plus the two pity setters into a single Configure Pity action. Removed the placeholder sample ACEs.",
-    "fixed": "Reroll Hits now re-evaluates the threshold and fires its triggers like Reroll Misses. Guarded the soft-pity boost against a divide-by-zero when the hard cap equals the soft start, and corrected DiceResult so a forced face value of 0 is no longer reported as a miss-read. Replaced leftover [FateCast] log prefixes with [DiceRoll]."
+    "added": "Blank Pool ID uses the active pool in every action and expression.",
+    "changed": "ACE names and display text follow Construct 3 conventions.\nRoll and Roll Active are now one Roll action.\nReroll Misses, Hits and Die are now one Reroll action with a mode.\nReset Die Weights and Reset All Weights are now one Reset Weights action (-1 = all dice).\nThe four pity actions are now one Configure Pity action.\nRemoved the placeholder sample ACEs.",
+    "fixed": "Reroll Hits now checks the threshold and fires its triggers, like Reroll Misses.\nNo divide-by-zero when hard and soft pity start at the same number.\nDiceResult is correct when a die is forced to 0.\nLog messages start with [DiceRoll] instead of [FateCast]."
+  },
+  "1.2.0.0": {
+    "added": "- Works with Advanced Random automatically: its seed controls every roll.\n- Dice as text, such as \"4d6\" or \"2d6 + 1d20\".\n- New actions: Create pool, Set dice, Add dice, Set goal and Set hit chance.\n- New conditions: On pity, Goal is reached and Pity was used.\n- New expressions: HitChance, Goal, GoalLevel and CurrentPool.\n- Set face weight can change every die at once (die -1).\n- Pool names autocomplete.\n- The debugger shows pools, the goal and the random source.\n- Debug mode logs rolls that use a wrong pool name.\n- Example project with five scenes: Unfair Dice, Dice Roller, Treasure, Rerolls and Loaded Die.",
+    "changed": "- Plainer names and descriptions, such as Goal instead of Threshold.\n- Removed the old ACEs that the new ones replace, and the Default sides property.\n- HitChance replaces the four probability expressions.\n- On pity replaces the two pity triggers.\n- A blank pool name in a trigger means the pool that triggered it.\n- Shorter, rewritten guide in plain language.",
+    "fixed": "- Exact odds for weighted dice, mixed dice and pity.\n- Guaranteed hits only use dice that have the target face.\n- Rolling inside a trigger no longer breaks the triggers after it.\n- The goal is kept in savegames."
   }
 }

@@ -1,19 +1,20 @@
 export const config = {
-  listName: "Remove Die",
+  listName: "Remove die",
   displayText: "Remove die {1} from pool [b]{0}[/b]",
-  description: "Remove a die from a pool by index, together with its weights.",
+  description: "Remove one die from a pool.",
   params: [
     {
       id: "poolId",
-      name: "Pool ID",
-      desc: "The pool to modify (leave blank for the active pool)",
+      name: "Pool",
+      desc: "Name of the pool. Leave blank to use the last pool rolled.",
       type: "string",
-      initialValue: '"pool1"',
+      autocompleteId: "salmanshh-diceroll-pool",
+      initialValue: '""',
     },
     {
       id: "dieIndex",
-      name: "Die Index",
-      desc: "Zero-based index of the die to remove",
+      name: "Die",
+      desc: "Number of the die to remove, where 0 is the first die",
       type: "number",
       initialValue: "0",
     },

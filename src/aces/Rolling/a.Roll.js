@@ -1,14 +1,15 @@
 export const config = {
   listName: "Roll",
   displayText: "Roll pool [b]{0}[/b]",
-  description: "Roll every die in a pool, then evaluate the threshold and fire triggers. Leave the pool ID blank to roll the active pool.",
+  description: "Roll all the dice in a pool. Uses the Advanced Random object if the project has one.",
   params: [
     {
       id: "poolId",
-      name: "Pool ID",
-      desc: "The pool to roll (leave blank for the active pool)",
+      name: "Pool",
+      desc: "Name of the pool. Leave blank to use the last pool rolled.",
       type: "string",
-      initialValue: '"pool1"',
+      autocompleteId: "salmanshh-diceroll-pool",
+      initialValue: '""',
     },
   ],
 };
@@ -16,9 +17,7 @@ export const config = {
 export const expose = true;
 
 export default function (poolId) {
-  // Resolve blank -> active pool, roll it, then make it the active pool.
+  // Resolve blank -> current pool, roll it, then make it the current pool.
   const resolvedId = this._resolvePoolId(poolId);
-  if (!resolvedId) return;
-  this._roll(resolvedId);
-  this._activePoolId = resolvedId;
+  if (this._roll(resolvedId)) this._activePoolId = resolvedId;
 }

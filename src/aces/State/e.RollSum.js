@@ -1,11 +1,11 @@
 export const config = {
   returnType: "number",
-  description: "Sum of all dice face values from the last roll (hits and misses).",
+  description: "Total of all the dice in the last roll.",
   params: [
     {
       id: "poolId",
-      name: "Pool ID",
-      desc: "The pool to query (leave blank for the active pool)",
+      name: "Pool",
+      desc: 'Name of the pool, or "" for the last pool rolled',
       type: "string",
     },
   ],

@@ -1,11 +1,11 @@
 export const config = {
   returnType: "number",
-  description: "Number of dice in a pool. Pair with a Repeat loop and DiceResult to read every die.",
+  description: "Number of dice in the pool.",
   params: [
     {
       id: "poolId",
-      name: "Pool ID",
-      desc: "The pool to query (leave blank for the active pool)",
+      name: "Pool",
+      desc: 'Name of the pool, or "" for the last pool rolled',
       type: "string",
     },
   ],

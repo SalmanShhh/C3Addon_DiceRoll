@@ -1,11 +1,11 @@
 export const config = {
   returnType: "number",
-  description: "How many dice showed the target value on the last roll.",
+  description: "Number of dice that hit in the last roll.",
   params: [
     {
       id: "poolId",
-      name: "Pool ID",
-      desc: "The pool to query (leave blank for the active pool)",
+      name: "Pool",
+      desc: 'Name of the pool, or "" for the last pool rolled',
       type: "string",
     },
   ],

@@ -1,23 +1,23 @@
 export const config = {
   returnType: "number",
-  description: "The current weight of a specific face on a specific die.",
+  description: "How likely a face is, where 1 is normal.",
   params: [
     {
       id: "poolId",
-      name: "Pool ID",
-      desc: "The pool to query (leave blank for the active pool)",
+      name: "Pool",
+      desc: 'Name of the pool, or "" for the last pool rolled',
       type: "string",
     },
     {
       id: "dieIndex",
-      name: "Die Index",
-      desc: "Zero-based index of the die",
+      name: "Die",
+      desc: "Number of the die, where 0 is the first die",
       type: "number",
     },
     {
       id: "faceValue",
-      name: "Face Value",
-      desc: "The face to query",
+      name: "Face",
+      desc: "The face to check",
       type: "number",
     },
   ],

@@ -14,7 +14,7 @@ export const minConstructVersion = undefined;
 export const author = "SalmanShh";
 export const website = "https://www.construct.net";
 export const documentation = "https://www.construct.net";
-export const description = "Dice pool engine supporting named pools of mixed-face dice, per-face weighting, target-value hit tracking, escalating or cumulative threshold evaluation, and hard/soft pity systems. Exposes live probability expressions (hit chance, exact/at-least distributions, pity-adjusted rates), selective rerolls (misses, hits, single die).";
+export const description = "Roll groups of dice, count hits, set goals to reach, load dice with weights, and protect players from bad luck with pity. Uses your Advanced Random object automatically, so a seed gives the same rolls every time.";
 export const category = ADDON_CATEGORY.GENERAL;
 
 export const hasDomside = false;
@@ -39,13 +39,13 @@ export const files = {
 
 // categories that are not filled will use the folder name
 export const aceCategories = {
-  Pool_Setup: "Pool Setup",
+  Pool_Setup: "Pools",
   Rolling: "Rolling",
-  Weights: "Weights",
-  Threshold: "Threshold",
+  State: "Results",
+  Probability: "Chance",
+  Threshold: "Goal",
   Pity: "Pity",
-  State: "State",
-  Probability: "Probability",
+  Weights: "Weights",
 };
 
 export const info = {
@@ -89,19 +89,9 @@ export const info = {
 export const properties = [
   {
     type: PROPERTY_TYPE.INTEGER,
-    id: "defaultDieFaces",
-    name: "Default Die Faces",
-    desc: "Face count used when creating pools without specifying per-die faces",
-    options: {
-      initialValue: 6,
-      minValue: 1,
-    },
-  },
-  {
-    type: PROPERTY_TYPE.INTEGER,
     id: "defaultTargetValue",
-    name: "Default Target Value",
-    desc: "Target face value applied to newly created pools",
+    name: "Default target value",
+    desc: "The face that counts as a hit when a script creates a pool without giving a target value",
     options: {
       initialValue: 6,
       minValue: 1,
@@ -110,21 +100,21 @@ export const properties = [
   {
     type: PROPERTY_TYPE.COMBO,
     id: "thresholdMode",
-    name: "Threshold Mode",
-    desc: "How the threshold system evaluates a roll",
+    name: "Goal type",
+    desc: "How the hit dice in a roll are compared with the goal",
     options: {
       initialValue: "escalating_tier",
       items: [
-        { escalating_tier: "Escalating Tier (6, 12, 18...)" },
-        { cumulative_multiples: "Cumulative Multiples" },
+        { escalating_tier: "Reach the goal (6, then 12, then 18...)" },
+        { cumulative_multiples: "Any multiple (exactly 6, 12, 18...)" },
       ],
     },
   },
   {
     type: PROPERTY_TYPE.INTEGER,
     id: "thresholdBase",
-    name: "Threshold Base",
-    desc: "Base value for threshold calculations",
+    name: "Goal",
+    desc: "The total that hit dice must add up to. 'Raise goal' adds this amount again.",
     options: {
       initialValue: 6,
       minValue: 1,
@@ -133,8 +123,8 @@ export const properties = [
   {
     type: PROPERTY_TYPE.INTEGER,
     id: "defaultHardPityCap",
-    name: "Default Hard Pity Cap",
-    desc: "Consecutive misses at which hard pity guarantees a hit",
+    name: "Pity guarantee after",
+    desc: "Number of misses in a row before a hit is guaranteed, for new pools with pity on",
     options: {
       initialValue: 10,
       minValue: 1,
@@ -143,8 +133,8 @@ export const properties = [
   {
     type: PROPERTY_TYPE.INTEGER,
     id: "defaultSoftPityStart",
-    name: "Default Soft Pity Start",
-    desc: "Consecutive misses at which soft pity probability boost begins",
+    name: "Pity boost after",
+    desc: "Number of misses in a row before hits start to become more likely, for new pools with pity on",
     options: {
       initialValue: 7,
       minValue: 0,
@@ -153,8 +143,8 @@ export const properties = [
   {
     type: PROPERTY_TYPE.CHECK,
     id: "debugMode",
-    name: "Debug Mode",
-    desc: "Logs roll results and pity state to console",
+    name: "Debug mode",
+    desc: "Log rolls and problems, such as a wrong pool name, to the browser console",
     options: {
       initialValue: false,
     },

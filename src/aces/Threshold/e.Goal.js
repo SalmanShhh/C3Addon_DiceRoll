@@ -1,6 +1,6 @@
 export const config = {
   returnType: "number",
-  description: "The current threshold value a qualifying total must reach to pass.",
+  description: "The total that hit dice must add up to.",
   params: [],
 };
 

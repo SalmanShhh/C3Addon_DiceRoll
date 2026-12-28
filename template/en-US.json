@@ -5,603 +5,524 @@
     "plugins": {
       "salmanshh_diceroll": {
         "name": "DiceRoll",
-        "description": "Dice pool engine supporting named pools of mixed-face dice, per-face weighting, target-value hit tracking, escalating or cumulative threshold evaluation, and hard/soft pity systems. Exposes live probability expressions (hit chance, exact/at-least distributions, pity-adjusted rates), selective rerolls (misses, hits, single die).",
+        "description": "Roll groups of dice, count hits, set goals to reach, load dice with weights, and protect players from bad luck with pity. Uses your Advanced Random object automatically, so a seed gives the same rolls every time.",
         "help-url": "https://www.construct.net",
         "aceCategories": {
           "Pity": "Pity",
-          "Pool_Setup": "Pool Setup",
+          "Pool_Setup": "Pools",
+          "Probability": "Chance",
           "Rolling": "Rolling",
-          "Threshold": "Threshold",
+          "Threshold": "Goal",
           "Weights": "Weights",
-          "State": "State",
-          "Probability": "Probability"
+          "State": "Results"
         },
         "properties": {
-          "defaultDieFaces": {
-            "name": "Default Die Faces",
-            "desc": "Face count used when creating pools without specifying per-die faces"
-          },
           "defaultTargetValue": {
-            "name": "Default Target Value",
-            "desc": "Target face value applied to newly created pools"
+            "name": "Default target value",
+            "desc": "The face that counts as a hit when a script creates a pool without giving a target value"
           },
           "thresholdMode": {
-            "name": "Threshold Mode",
-            "desc": "How the threshold system evaluates a roll",
+            "name": "Goal type",
+            "desc": "How the hit dice in a roll are compared with the goal",
             "items": {
-              "escalating_tier": "Escalating Tier (6, 12, 18...)",
-              "cumulative_multiples": "Cumulative Multiples"
+              "escalating_tier": "Reach the goal (6, then 12, then 18...)",
+              "cumulative_multiples": "Any multiple (exactly 6, 12, 18...)"
             }
           },
           "thresholdBase": {
-            "name": "Threshold Base",
-            "desc": "Base value for threshold calculations"
+            "name": "Goal",
+            "desc": "The total that hit dice must add up to. 'Raise goal' adds this amount again."
           },
           "defaultHardPityCap": {
-            "name": "Default Hard Pity Cap",
-            "desc": "Consecutive misses at which hard pity guarantees a hit"
+            "name": "Pity guarantee after",
+            "desc": "Number of misses in a row before a hit is guaranteed, for new pools with pity on"
           },
           "defaultSoftPityStart": {
-            "name": "Default Soft Pity Start",
-            "desc": "Consecutive misses at which soft pity probability boost begins"
+            "name": "Pity boost after",
+            "desc": "Number of misses in a row before hits start to become more likely, for new pools with pity on"
           },
           "debugMode": {
-            "name": "Debug Mode",
-            "desc": "Logs roll results and pity state to console"
+            "name": "Debug mode",
+            "desc": "Log rolls and problems, such as a wrong pool name, to the browser console"
           }
         },
         "actions": {
           "ConfigurePity": {
-            "list-name": "Configure Pity",
-            "display-text": "Configure pity for pool [b]{0}[/b]: enabled {1}, hard cap {2}, soft start {3}",
-            "description": "Enable or disable pity and set the hard/soft thresholds in one step. Soft start should be less than the hard cap.",
+            "list-name": "Set pity",
+            "display-text": "Set pool [b]{0}[/b] pity to {1} (guarantee after {2} misses, boost after {3})",
+            "description": "Protect players from bad luck by helping them after several rolls in a row with no hit.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to configure (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool. Leave blank to use the last pool rolled."
               },
               "enabled": {
                 "name": "Enabled",
-                "desc": "Turn the pity system on or off for this pool"
+                "desc": "Turn pity on or off"
               },
               "hardPityCap": {
-                "name": "Hard Pity Cap",
-                "desc": "Consecutive misses that guarantee a hit"
+                "name": "Guarantee after",
+                "desc": "Number of misses in a row before the next roll is a guaranteed hit"
               },
               "softPityStart": {
-                "name": "Soft Pity Start",
-                "desc": "Consecutive misses at which the probability boost begins"
+                "name": "Boost after",
+                "desc": "Number of misses in a row before hits start to become more likely"
               }
             }
           },
-          "AddDieToPool": {
-            "list-name": "Add Die",
-            "display-text": "Add a d{1} to pool [b]{0}[/b]",
-            "description": "Append one die to a pool. The new die starts with uniform weights.",
+          "AddDice": {
+            "list-name": "Add dice",
+            "display-text": "Add [b]{1}[/b] to pool [b]{0}[/b]",
+            "description": "Add more dice to a pool. The dice already in it are not changed.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to modify (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool. Leave blank to use the last pool rolled."
               },
-              "facesPerDie": {
-                "name": "Faces Per Die",
-                "desc": "Number of faces on the new die"
+              "dice": {
+                "name": "Dice",
+                "desc": "Dice to use, such as \"4d6\" or \"2d6 + 1d20\""
               }
             }
           },
           "ClearAllPools": {
-            "list-name": "Clear All Pools",
-            "display-text": "Clear all pools",
-            "description": "Destroy every pool and reset the shared threshold tier back to 0.",
+            "list-name": "Delete all pools",
+            "display-text": "Delete all pools",
+            "description": "Delete every pool and put the goal back to its first level.",
             "params": {}
           },
-          "CreatePool": {
-            "list-name": "Create Pool",
-            "display-text": "Create pool [b]{0}[/b] with {1} d{2} targeting {3}",
-            "description": "Create a new pool of identical dice that roll together and share a target value.",
+          "CreateDicePool": {
+            "list-name": "Create pool",
+            "display-text": "Create pool [b]{0}[/b] with dice [b]{1}[/b], hits on {2}",
+            "description": "Create a group of dice that are rolled together.",
             "params": {
-              "poolId": {
-                "name": "Pool ID",
-                "desc": "Unique identifier for this pool"
+              "name": {
+                "name": "Name",
+                "desc": "A name for the pool. If a pool already has this name, it is replaced."
               },
-              "diceCount": {
-                "name": "Dice Count",
-                "desc": "Number of dice in the pool"
-              },
-              "facesPerDie": {
-                "name": "Faces Per Die",
-                "desc": "Number of faces on each die"
+              "dice": {
+                "name": "Dice",
+                "desc": "Dice to use, such as \"4d6\" or \"2d6 + 1d20\""
               },
               "targetValue": {
-                "name": "Target Value",
-                "desc": "The face value that counts as a hit"
-              }
-            }
-          },
-          "CreatePoolFromJSON": {
-            "list-name": "Create Pool (from JSON)",
-            "display-text": "Create pool from JSON {0}",
-            "description": "Create a pool from a JSON definition. Supports mixed-face dice and per-pool pity settings. The JSON must include an \"id\".",
-            "params": {
-              "json": {
-                "name": "JSON",
-                "desc": "Pool definition, e.g. {\"id\":\"boss\",\"dice\":[6,6,10,20],\"targetValue\":10}"
+                "name": "Target value",
+                "desc": "The face that counts as a hit"
               }
             }
           },
           "DestroyPool": {
-            "list-name": "Destroy Pool",
-            "display-text": "Destroy pool [b]{0}[/b]",
-            "description": "Remove a pool and all of its state. Safe to call on a pool that does not exist.",
+            "list-name": "Delete pool",
+            "display-text": "Delete pool [b]{0}[/b]",
+            "description": "Delete a pool. Does nothing if it does not exist.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to destroy (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool. Leave blank to use the last pool rolled."
               }
             }
           },
           "RemoveDieFromPool": {
-            "list-name": "Remove Die",
+            "list-name": "Remove die",
             "display-text": "Remove die {1} from pool [b]{0}[/b]",
-            "description": "Remove a die from a pool by index, together with its weights.",
+            "description": "Remove one die from a pool.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to modify (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool. Leave blank to use the last pool rolled."
               },
               "dieIndex": {
-                "name": "Die Index",
-                "desc": "Zero-based index of the die to remove"
+                "name": "Die",
+                "desc": "Number of the die to remove, where 0 is the first die"
               }
             }
           },
-          "SetActivePool": {
-            "list-name": "Set Active Pool",
-            "display-text": "Set active pool to [b]{0}[/b]",
-            "description": "Designate the default pool. Actions and expressions with a blank pool ID then target this pool.",
+          "SetDice": {
+            "list-name": "Set dice",
+            "display-text": "Set pool [b]{0}[/b] dice to [b]{1}[/b]",
+            "description": "Replace all the dice in a pool. The new dice have even weights.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to make active"
-              }
-            }
-          },
-          "SetPoolDieCount": {
-            "list-name": "Resize Pool",
-            "display-text": "Resize pool [b]{0}[/b] to {1} d{2}",
-            "description": "Replace a pool's dice with a fresh set of identical dice. Resets all weights to uniform.",
-            "params": {
-              "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to modify (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool. Leave blank to use the last pool rolled."
               },
-              "diceCount": {
-                "name": "Dice Count",
-                "desc": "Number of dice"
-              },
-              "facesPerDie": {
-                "name": "Faces Per Die",
-                "desc": "Faces on each die"
+              "dice": {
+                "name": "Dice",
+                "desc": "Dice to use, such as \"4d6\" or \"2d6 + 1d20\""
               }
             }
           },
           "SetTargetValue": {
-            "list-name": "Set Target Value",
+            "list-name": "Set target value",
             "display-text": "Set pool [b]{0}[/b] target value to {1}",
-            "description": "Change which face value counts as a hit. Probability expressions update immediately.",
+            "description": "Change which face counts as a hit.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to modify (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool. Leave blank to use the last pool rolled."
               },
               "targetValue": {
-                "name": "Target Value",
-                "desc": "The new target face value"
+                "name": "Target value",
+                "desc": "The face that counts as a hit"
+              }
+            }
+          },
+          "SetHitChance": {
+            "list-name": "Set hit chance",
+            "display-text": "Set pool [b]{0}[/b] die {1} hit chance to {2}",
+            "description": "Set how likely each die is to show the target value. The other faces share the rest. Dice added later start with even odds.",
+            "params": {
+              "poolId": {
+                "name": "Pool",
+                "desc": "Name of the pool. Leave blank to use the last pool rolled."
+              },
+              "dieIndex": {
+                "name": "Die",
+                "desc": "Number of the die, where 0 is the first die. Use -1 for every die."
+              },
+              "chance": {
+                "name": "Chance",
+                "desc": "Chance of a hit on one die, from 0 (never) to 1 (always). 0.2 is 20%."
               }
             }
           },
           "ForceRollResult": {
-            "list-name": "Force Die Result",
-            "display-text": "Force die {1} in pool [b]{0}[/b] to show {2}",
-            "description": "Set a die to a fixed value without rolling. Useful for tutorials and scripted sequences. Does not re-evaluate the threshold.",
+            "list-name": "Set die result",
+            "display-text": "Set die {1} in pool [b]{0}[/b] to {2}",
+            "description": "Make a die show a face without rolling it. Useful for tutorials. Triggers 'On roll completed' but not the goal triggers.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool containing the die (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool. Leave blank to use the last pool rolled."
               },
               "dieIndex": {
-                "name": "Die Index",
-                "desc": "Zero-based index of the die"
+                "name": "Die",
+                "desc": "Number of the die, where 0 is the first die"
               },
               "value": {
                 "name": "Value",
-                "desc": "The face value to set"
+                "desc": "The face to show"
               }
             }
           },
           "Reroll": {
             "list-name": "Reroll",
-            "display-text": "Reroll [b]{1}[/b] in pool [b]{0}[/b] (single-die index {2})",
-            "description": "Reroll part of the last roll: only the misses, only the hits, or a single die by index.",
+            "display-text": "Reroll [b]{1}[/b] in pool [b]{0}[/b] (die {2})",
+            "description": "Roll some of the dice again after a roll. Rerolling misses or hits checks the goal again. Rerolling one die only triggers 'On die rerolled'.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to reroll (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool. Leave blank to use the last pool rolled."
               },
               "mode": {
-                "name": "What To Reroll",
-                "desc": "Which dice to reroll. 'Single die' uses the index below.",
+                "name": "Reroll",
+                "desc": "Which dice to roll again",
                 "items": {
-                  "misses": "Misses (re-evaluates threshold)",
-                  "hits": "Hits (re-evaluates threshold)",
-                  "die": "Single die (no threshold change)"
+                  "misses": "Dice that missed",
+                  "hits": "Dice that hit",
+                  "die": "One die"
                 }
               },
               "dieIndex": {
-                "name": "Die Index",
-                "desc": "Zero-based die index, used only when rerolling a single die"
+                "name": "Die",
+                "desc": "Only used for 'One die': number of the die, where 0 is the first die"
               }
             }
           },
           "Roll": {
             "list-name": "Roll",
             "display-text": "Roll pool [b]{0}[/b]",
-            "description": "Roll every die in a pool, then evaluate the threshold and fire triggers. Leave the pool ID blank to roll the active pool.",
+            "description": "Roll all the dice in a pool. Uses the Advanced Random object if the project has one.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to roll (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool. Leave blank to use the last pool rolled."
               }
             }
           },
           "AdvanceThreshold": {
-            "list-name": "Advance Threshold",
-            "display-text": "Advance threshold to the next tier",
-            "description": "Move to the next tier in escalating-tier mode, raising the bar a roll must clear. Has no effect in cumulative-multiples mode.",
+            "list-name": "Raise goal",
+            "display-text": "Raise goal to the next level",
+            "description": "Raise the goal by its starting amount, for example 6, then 12, then 18. Has no effect if the 'Goal type' property is 'Any multiple'.",
             "params": {}
           },
-          "SetThresholdBase": {
-            "list-name": "Set Threshold Base",
-            "display-text": "Set threshold base to {0}",
-            "description": "Change the base value for threshold calculations (the per-tier step in escalating mode, or the divisor in cumulative mode).",
+          "SetGoal": {
+            "list-name": "Set goal",
+            "display-text": "Set goal to {0}",
+            "description": "Set the total that hit dice must add up to, and go back to level 1. The goal is shared by all pools.",
             "params": {
-              "base": {
-                "name": "Base Value",
-                "desc": "The new threshold base"
+              "goal": {
+                "name": "Goal",
+                "desc": "The total to reach"
               }
             }
           },
           "ResetWeights": {
-            "list-name": "Reset Weights",
-            "display-text": "Reset weights in pool [b]{0}[/b] (die {1}, -1 = all dice)",
-            "description": "Reset a die to uniform weights (all 1.0). Use a die index of -1 to reset every die in the pool.",
+            "list-name": "Reset weights",
+            "display-text": "Reset pool [b]{0}[/b] die {1} weights",
+            "description": "Make every face equally likely again.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to reset (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool. Leave blank to use the last pool rolled."
               },
               "dieIndex": {
-                "name": "Die Index",
-                "desc": "Zero-based die index, or -1 to reset all dice"
+                "name": "Die",
+                "desc": "Number of the die, where 0 is the first die. Use -1 for every die."
               }
             }
           },
           "SetDieWeight": {
-            "list-name": "Set Die Weight",
+            "list-name": "Set face weight",
             "display-text": "Set pool [b]{0}[/b] die {1} face {2} weight to {3}",
-            "description": "Bias a single face on a single die. Weight 1.0 is normal, 2.0 is twice as likely, 0.5 is half as likely.",
+            "description": "Make a face more or less likely to be rolled.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to modify (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool. Leave blank to use the last pool rolled."
               },
               "dieIndex": {
-                "name": "Die Index",
-                "desc": "Zero-based index of the die"
+                "name": "Die",
+                "desc": "Number of the die, where 0 is the first die. Use -1 for every die."
               },
               "faceValue": {
-                "name": "Face Value",
-                "desc": "The face to weight"
+                "name": "Face",
+                "desc": "The face to change"
               },
               "weight": {
                 "name": "Weight",
-                "desc": "Weight value (0 or higher; 1.0 = normal)"
-              }
-            }
-          },
-          "SetDieWeightsFromJSON": {
-            "list-name": "Set Die Weights (from JSON)",
-            "display-text": "Set pool [b]{0}[/b] die {1} weights from JSON {2}",
-            "description": "Set every face weight of a die at once from a JSON object whose keys are face values and values are weights.",
-            "params": {
-              "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to modify (leave blank for the active pool)"
-              },
-              "dieIndex": {
-                "name": "Die Index",
-                "desc": "Zero-based index of the die"
-              },
-              "json": {
-                "name": "JSON",
-                "desc": "JSON object of face:weight pairs, e.g. {\"6\": 3, \"1\": 0.5}"
+                "desc": "How likely the face is: 1 is normal, 2 is twice as likely, 0 is never"
               }
             }
           }
         },
         "conditions": {
-          "OnDieRerolled": {
-            "list-name": "On die rerolled",
-            "display-text": "On die rerolled for pool [b]{0}[/b]",
-            "description": "Triggered after a single die is rerolled. Leave the pool ID blank to match any pool.",
+          "OnPity": {
+            "list-name": "On pity",
+            "display-text": "On pool [b]{0}[/b] pity ([b]{1}[/b])",
+            "description": "Triggered when pity guarantees a hit, or when the boosted chance starts.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "Match only this pool (leave blank for any pool)"
+                "name": "Pool",
+                "desc": "Name of the pool to react to. Leave blank for any pool."
+              },
+              "type": {
+                "name": "Type",
+                "desc": "Which kind of pity to react to",
+                "items": {
+                  "any": "Any",
+                  "guarantee": "Guaranteed hit",
+                  "boost": "Boosted chance"
+                }
               }
             }
           },
-          "OnPityActivated": {
-            "list-name": "On hard pity activated",
-            "display-text": "On hard pity activated for pool [b]{0}[/b]",
-            "description": "Triggered when hard pity forces a guaranteed hit on this roll. Leave the pool ID blank to match any pool.",
+          "WasPityUsed": {
+            "list-name": "Pity was used",
+            "display-text": "Pool [b]{0}[/b] pity was used ([b]{1}[/b])",
+            "description": "True if pity helped the pool's last roll.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "Match only this pool (leave blank for any pool)"
-              }
-            }
-          },
-          "OnRollCompleted": {
-            "list-name": "On roll completed",
-            "display-text": "On roll completed for pool [b]{0}[/b]",
-            "description": "Triggered after a pool finishes a roll or a misses/hits reroll. Leave the pool ID blank to match any pool.",
-            "params": {
-              "poolId": {
-                "name": "Pool ID",
-                "desc": "Match only this pool (leave blank for any pool)"
-              }
-            }
-          },
-          "OnSoftPityEntered": {
-            "list-name": "On soft pity entered",
-            "display-text": "On soft pity entered for pool [b]{0}[/b]",
-            "description": "Triggered the first roll on which the soft pity boost becomes active for a pool. Leave the pool ID blank to match any pool.",
-            "params": {
-              "poolId": {
-                "name": "Pool ID",
-                "desc": "Match only this pool (leave blank for any pool)"
-              }
-            }
-          },
-          "OnTargetHit": {
-            "list-name": "On target hit",
-            "display-text": "On target hit for pool [b]{0}[/b]",
-            "description": "Triggered when a roll lands at least one die on the target value. Leave the pool ID blank to match any pool.",
-            "params": {
-              "poolId": {
-                "name": "Pool ID",
-                "desc": "Match only this pool (leave blank for any pool)"
-              }
-            }
-          },
-          "OnThresholdFailed": {
-            "list-name": "On threshold failed",
-            "display-text": "On threshold failed for pool [b]{0}[/b]",
-            "description": "Triggered when a roll's qualifying total falls short of the current threshold. Leave the pool ID blank to match any pool.",
-            "params": {
-              "poolId": {
-                "name": "Pool ID",
-                "desc": "Match only this pool (leave blank for any pool)"
-              }
-            }
-          },
-          "OnThresholdMet": {
-            "list-name": "On threshold met",
-            "display-text": "On threshold met for pool [b]{0}[/b]",
-            "description": "Triggered when a roll's qualifying total reaches the current threshold. Leave the pool ID blank to match any pool.",
-            "params": {
-              "poolId": {
-                "name": "Pool ID",
-                "desc": "Match only this pool (leave blank for any pool)"
+                "name": "Pool",
+                "desc": "Name of the pool. Leave blank to use the last pool rolled."
+              },
+              "type": {
+                "name": "Type",
+                "desc": "Which kind of pity to check for",
+                "items": {
+                  "any": "Any",
+                  "guarantee": "Guaranteed hit",
+                  "boost": "Boosted chance"
+                }
               }
             }
           },
           "PoolExists": {
             "list-name": "Pool exists",
             "display-text": "Pool [b]{0}[/b] exists",
-            "description": "True if a pool with the given ID has been created. Invert to test that it does not exist.",
+            "description": "True if there is a pool with this name.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool ID to check (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool. Leave blank to use the last pool rolled."
+              }
+            }
+          },
+          "OnDieRerolled": {
+            "list-name": "On die rerolled",
+            "display-text": "On pool [b]{0}[/b] die rerolled",
+            "description": "Triggered after 'Reroll' is used on one die.",
+            "params": {
+              "poolId": {
+                "name": "Pool",
+                "desc": "Name of the pool to react to. Leave blank for any pool."
+              }
+            }
+          },
+          "OnRollCompleted": {
+            "list-name": "On roll completed",
+            "display-text": "On pool [b]{0}[/b] roll completed",
+            "description": "Triggered after a pool is rolled, or after its misses or hits are rerolled.",
+            "params": {
+              "poolId": {
+                "name": "Pool",
+                "desc": "Name of the pool to react to. Leave blank for any pool."
+              }
+            }
+          },
+          "OnTargetHit": {
+            "list-name": "On hit",
+            "display-text": "On pool [b]{0}[/b] hit",
+            "description": "Triggered after a roll where at least one die shows the target value.",
+            "params": {
+              "poolId": {
+                "name": "Pool",
+                "desc": "Name of the pool to react to. Leave blank for any pool."
+              }
+            }
+          },
+          "IsGoalReached": {
+            "list-name": "Goal is reached",
+            "display-text": "Pool [b]{0}[/b] goal is reached",
+            "description": "True if the pool's last roll reached the goal.",
+            "params": {
+              "poolId": {
+                "name": "Pool",
+                "desc": "Name of the pool. Leave blank to use the last pool rolled."
+              }
+            }
+          },
+          "OnThresholdFailed": {
+            "list-name": "On goal missed",
+            "display-text": "On pool [b]{0}[/b] goal missed",
+            "description": "Triggered after a roll where the hit dice do not add up to the goal.",
+            "params": {
+              "poolId": {
+                "name": "Pool",
+                "desc": "Name of the pool to react to. Leave blank for any pool."
+              }
+            }
+          },
+          "OnThresholdMet": {
+            "list-name": "On goal reached",
+            "display-text": "On pool [b]{0}[/b] goal reached",
+            "description": "Triggered after a roll where the hit dice add up to the goal.",
+            "params": {
+              "poolId": {
+                "name": "Pool",
+                "desc": "Name of the pool to react to. Leave blank for any pool."
               }
             }
           }
         },
         "expressions": {
-          "AdjustedTargetProbability": {
-            "translated-name": "AdjustedTargetProbability",
-            "description": "Target hit probability (0-1) adjusted for the current pity state: 1.0 at the hard cap, boosted during soft pity, base rate otherwise.",
-            "params": {
-              "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to analyze (leave blank for the active pool)"
-              }
-            }
-          },
-          "AtLeastHitProbability": {
-            "translated-name": "AtLeastHitProbability",
-            "description": "Probability (0-1) of at least N dice hitting the target. Uniform pools only; mixed-face pools return 0.",
-            "params": {
-              "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to analyze (leave blank for the active pool)"
-              },
-              "count": {
-                "name": "Count",
-                "desc": "Minimum number of hits"
-              }
-            }
-          },
-          "ExactHitProbability": {
-            "translated-name": "ExactHitProbability",
-            "description": "Probability (0-1) of exactly N dice hitting the target. Uniform pools only; mixed-face pools return 0.",
-            "params": {
-              "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to analyze (leave blank for the active pool)"
-              },
-              "count": {
-                "name": "Count",
-                "desc": "Exact number of hits"
-              }
-            }
-          },
-          "TargetHitProbability": {
-            "translated-name": "TargetHitProbability",
-            "description": "Live probability (0-1) of at least one die hitting the target, accounting for weights and any active soft pity boost.",
-            "params": {
-              "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to analyze (leave blank for the active pool)"
-              }
-            }
-          },
           "ConsecutiveMisses": {
             "translated-name": "ConsecutiveMisses",
-            "description": "Current number of consecutive rolls without a target hit (the pity counter).",
+            "description": "Number of rolls in a row with no hit.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to query (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool, or \"\" for the last pool rolled"
               }
             }
           },
-          "CurrentThreshold": {
-            "translated-name": "CurrentThreshold",
-            "description": "The current threshold value a qualifying total must reach to pass.",
+          "CurrentPool": {
+            "translated-name": "CurrentPool",
+            "description": "Name of the pool that triggered the event, or of the last pool rolled.",
             "params": {}
           },
-          "CurrentThresholdTier": {
-            "translated-name": "CurrentThresholdTier",
-            "description": "The current threshold tier (escalating-tier mode). Starts at 0.",
-            "params": {}
+          "HitChance": {
+            "translated-name": "HitChance",
+            "description": "Chance from 0 to 1 that the next roll gets at least this many hits. Includes weights and pity.",
+            "params": {
+              "poolId": {
+                "name": "Pool",
+                "desc": "Name of the pool, or \"\" for the last pool rolled"
+              },
+              "hits": {
+                "name": "Hits",
+                "desc": "The fewest hits you want"
+              }
+            }
           },
           "DiceCount": {
             "translated-name": "DiceCount",
-            "description": "Number of dice in a pool. Pair with a Repeat loop and DiceResult to read every die.",
+            "description": "Number of dice in the pool.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to query (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool, or \"\" for the last pool rolled"
               }
             }
           },
           "DiceResult": {
             "translated-name": "DiceResult",
-            "description": "Face value shown by a die in the last roll, by index.",
+            "description": "The face a die is showing.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to query (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool, or \"\" for the last pool rolled"
               },
               "dieIndex": {
-                "name": "Die Index",
-                "desc": "Zero-based index of the die"
-              }
-            }
-          },
-          "EnteredPoolId": {
-            "translated-name": "EnteredPoolId",
-            "description": "The ID of the pool whose roll or reroll most recently fired a trigger.",
-            "params": {}
-          },
-          "HardPityFired": {
-            "translated-name": "HardPityFired",
-            "description": "1 if hard pity forced a hit on the last roll, 0 otherwise.",
-            "params": {
-              "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to query (leave blank for the active pool)"
-              }
-            }
-          },
-          "IsThresholdMet": {
-            "translated-name": "IsThresholdMet",
-            "description": "1 if the last roll met the threshold, 0 otherwise.",
-            "params": {
-              "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to query (leave blank for the active pool)"
-              }
-            }
-          },
-          "QualifyingTotal": {
-            "translated-name": "QualifyingTotal",
-            "description": "The value compared against the threshold (the sum of the hit dice).",
-            "params": {
-              "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to query (leave blank for the active pool)"
+                "name": "Die",
+                "desc": "Number of the die, where 0 is the first die"
               }
             }
           },
           "RollSum": {
             "translated-name": "RollSum",
-            "description": "Sum of all dice face values from the last roll (hits and misses).",
+            "description": "Total of all the dice in the last roll.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to query (leave blank for the active pool)"
-              }
-            }
-          },
-          "SoftPityActive": {
-            "translated-name": "SoftPityActive",
-            "description": "1 if the soft pity boost was active on the last roll, 0 otherwise.",
-            "params": {
-              "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to query (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool, or \"\" for the last pool rolled"
               }
             }
           },
           "TargetHitCount": {
             "translated-name": "TargetHitCount",
-            "description": "How many dice showed the target value on the last roll.",
+            "description": "Number of dice that hit in the last roll.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to query (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool, or \"\" for the last pool rolled"
               }
             }
           },
           "TargetHitSum": {
             "translated-name": "TargetHitSum",
-            "description": "Sum of the face values of dice that hit the target on the last roll.",
+            "description": "Total of only the dice that hit in the last roll. This is what is compared with the goal.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to query (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool, or \"\" for the last pool rolled"
               }
             }
           },
+          "Goal": {
+            "translated-name": "Goal",
+            "description": "The total that hit dice must add up to.",
+            "params": {}
+          },
+          "GoalLevel": {
+            "translated-name": "GoalLevel",
+            "description": "How many times the goal has been raised, starting at 1.",
+            "params": {}
+          },
           "DieWeight": {
             "translated-name": "DieWeight",
-            "description": "The current weight of a specific face on a specific die.",
+            "description": "How likely a face is, where 1 is normal.",
             "params": {
               "poolId": {
-                "name": "Pool ID",
-                "desc": "The pool to query (leave blank for the active pool)"
+                "name": "Pool",
+                "desc": "Name of the pool, or \"\" for the last pool rolled"
               },
               "dieIndex": {
-                "name": "Die Index",
-                "desc": "Zero-based index of the die"
+                "name": "Die",
+                "desc": "Number of the die, where 0 is the first die"
               },
               "faceValue": {
-                "name": "Face Value",
-                "desc": "The face to query"
+                "name": "Face",
+                "desc": "The face to check"
               }
             }
           }

@@ -11,8 +11,10 @@ import AddonTypeMap from "../../template/addonTypeMap.js";
  * scoring) is left to the event sheet via triggers and expressions.
  *
  * Conventions:
- *  - Every pool-targeting action/expression accepts a pool ID. Leaving it
- *    blank ("") resolves to the active pool (see _resolvePoolId).
+ *  - Every pool-targeting action/expression accepts a pool name. Leaving it
+ *    blank ("") resolves to the current pool (see _resolvePoolId).
+ *  - All randomness goes through _random(), which uses the project's Advanced
+ *    Random object when there is one.
  *  - Roll results are stored as a snapshot on `pool.lastRollResult` so that
  *    expressions can read them on any later frame.
  */
@@ -27,14 +29,13 @@ export default function (parentClass) {
       this._activePoolId = null;
 
       // Defaults sourced from the plugin properties panel.
-      this._defaultDieFaces = properties[0];
-      this._defaultTargetValue = properties[1];
+      this._defaultTargetValue = properties[0];
       // Combo properties arrive as a 0-based index (0 = escalating_tier, 1 = cumulative_multiples).
-      this._thresholdMode = properties[2] === 0 ? "escalating_tier" : "cumulative_multiples";
-      this._thresholdBase = properties[3];
-      this._defaultHardPityCap = properties[4];
-      this._defaultSoftPityStart = properties[5];
-      this._debugMode = properties[6];
+      this._thresholdMode = properties[1] === 0 ? "escalating_tier" : "cumulative_multiples";
+      this._thresholdBase = properties[2];
+      this._defaultHardPityCap = properties[3];
+      this._defaultSoftPityStart = properties[4];
+      this._debugMode = properties[5];
 
       // Shared threshold tier (escalating mode only).
       this._thresholdTier = 0;
@@ -42,6 +43,15 @@ export default function (parentClass) {
       // The pool whose roll/reroll most recently fired a trigger. Set before
       // any _trigger() call so trigger conditions can filter by pool ID.
       this._lastTriggeredPoolId = null;
+
+      // The pool a trigger is running for right now, or null outside triggers.
+      this._triggerPoolId = null;
+
+      // What "On pity" is firing for: "guarantee" or "boost".
+      this._lastPityType = "";
+
+      // The project's Advanced Random object type. undefined = not looked up yet.
+      this._advancedRandom = undefined;
 
       // Lightweight pub/sub used to surface triggers to scripting listeners.
       this.events = {};
@@ -81,49 +91,107 @@ export default function (parentClass) {
       });
     }
 
+    /** Fire a trigger on behalf of a pool. Blank pool names resolve to it meanwhile. */
+    _triggerForPool(pool, method) {
+      const previousPoolId = this._triggerPoolId;
+      this._triggerPoolId = pool.id;
+      this._lastTriggeredPoolId = pool.id;
+      try {
+        this._trigger(method);
+      } finally {
+        this._triggerPoolId = previousPoolId;
+      }
+    }
+
     /**
-     * Resolve a pool ID, treating a blank/omitted value as "the active pool".
-     * This lets the developer call SetActivePool once and then leave the
-     * Pool ID parameter empty in subsequent actions and expressions.
+     * Resolve a pool name, treating a blank/omitted value as "the current pool":
+     * inside a trigger, the pool that fired it; otherwise the last pool rolled
+     * (or the first pool created, if nothing has been rolled yet).
      */
     _resolvePoolId(poolId) {
-      return poolId === "" || poolId == null ? this._activePoolId : poolId;
+      if (poolId === "" || poolId == null) return this._triggerPoolId ?? this._activePoolId;
+      return poolId;
+    }
+
+    // ===== RANDOM SOURCE =====
+
+    /**
+     * Find the project's Advanced Random object type, whatever it is named.
+     * Object types never change while a project runs, so one lookup is enough.
+     */
+    _getAdvancedRandom() {
+      if (this._advancedRandom === undefined) {
+        const objects = this.runtime?.objects;
+        const names = objects ? Object.getOwnPropertyNames(objects) : [];
+        const found = names.find(
+          (name) =>
+            typeof objects[name]?.random === "function" &&
+            typeof objects[name]?.sampleProbabilityTable === "function"
+        );
+        this._advancedRandom = found === undefined ? null : objects[found];
+        this._log(found === undefined ? "Using built-in random" : `Using Advanced Random object "${found}"`);
+      }
+      return this._advancedRandom;
+    }
+
+    /**
+     * Random number in [0, 1). Asks Advanced Random directly, so its seed applies
+     * even when it is not set to replace the system random.
+     */
+    _random() {
+      const advancedRandom = this._getAdvancedRandom();
+      if (advancedRandom) return advancedRandom.random();
+      return typeof this.runtime?.random === "function" ? this.runtime.random() : Math.random();
+    }
+
+    // ===== DICE NOTATION =====
+
+    /**
+     * Parse dice notation such as "4d6" or "2d6 + d20" into a list of side counts.
+     * Returns null (with a console warning) if the text is not valid.
+     */
+    _parseDice(text) {
+      const dice = [];
+      for (const term of String(text).split(/[+,]/)) {
+        const match = /^\s*(\d*)\s*d\s*(\d+|%)\s*$/i.exec(term);
+        const sides = match && (match[2] === "%" ? 100 : Number(match[2]));
+        if (!sides) {
+          console.warn(`[DiceRoll] Can't read dice "${text}". Use text like "4d6" or "2d6 + 1d20".`);
+          return null;
+        }
+        const count = match[1] === "" ? 1 : Number(match[1]);
+        for (let i = 0; i < count; i++) dice.push(sides);
+      }
+      return dice;
+    }
+
+    /** Replace a pool's dice, or add to them. New dice start with even weights. */
+    _setDice(poolId, text, append) {
+      const pool = this._getPool(poolId);
+      const dice = pool && this._parseDice(text);
+      if (!dice) return;
+      const weights = dice.map((sides) => this._uniformWeights(sides));
+      pool.dice = append ? [...pool.dice, ...dice] : dice;
+      pool.weights = append ? [...pool.weights, ...weights] : weights;
     }
 
     // ===== POOL LIFECYCLE =====
 
-    _createPool(poolId, diceConfig = null) {
-      // Resolve the dice layout: explicit faces array > count+faces > single default die.
-      let dice = [this._defaultDieFaces];
-      let targetValue = this._defaultTargetValue;
-
-      if (diceConfig) {
-        if (Array.isArray(diceConfig.dice)) {
-          dice = [...diceConfig.dice];
-        } else if (
-          typeof diceConfig.diceCount === "number" &&
-          typeof diceConfig.facesPerDie === "number"
-        ) {
-          dice = Array(diceConfig.diceCount).fill(diceConfig.facesPerDie);
-        }
-        if (typeof diceConfig.targetValue === "number") {
-          targetValue = diceConfig.targetValue;
-        }
-      }
-
+    _createPool(poolId, config) {
       const pool = {
         id: poolId,
-        dice: dice,
-        weights: dice.map((faces) => this._uniformWeights(faces)),
-        targetValue: targetValue,
-        pityEnabled: diceConfig?.pityEnabled ?? false,
-        hardPityCap: diceConfig?.hardPityCap ?? this._defaultHardPityCap,
-        softPityStart: diceConfig?.softPityStart ?? this._defaultSoftPityStart,
+        dice: [...config.dice],
+        weights: config.dice.map((faces) => this._uniformWeights(faces)),
+        targetValue: config.targetValue ?? this._defaultTargetValue,
+        pityEnabled: config.pityEnabled ?? false,
+        hardPityCap: config.hardPityCap ?? this._defaultHardPityCap,
+        softPityStart: config.softPityStart ?? this._defaultSoftPityStart,
         consecutiveMisses: 0,
         lastRollResult: null,
       };
 
       this._pools.set(poolId, pool);
+      if (!this._pools.has(this._activePoolId)) this._activePoolId = poolId;
       this._log(`Pool created: ${poolId} (${pool.dice.length} dice)`);
       return pool;
     }
@@ -148,23 +216,39 @@ export default function (parentClass) {
 
     // ===== WEIGHTED ROLL =====
 
+    /** Weight of each face, in face order. All-zero weights count as even. */
+    _faceWeights(faces, weights) {
+      const list = [];
+      for (let f = 1; f <= faces; f++) list.push(weights?.[f] ?? 1.0);
+      return list.some((w) => w > 0) ? list : list.fill(1.0);
+    }
+
     /** Roll a single die, honoring an optional { faceValue: weight } map. */
     _rollWeightedDie(faces, weights) {
-      // Fast path: no weights means a plain uniform roll.
-      if (!weights || Object.keys(weights).length === 0) {
-        return Math.floor(Math.random() * faces) + 1;
-      }
-
-      let totalWeight = 0;
-      for (let i = 1; i <= faces; i++) totalWeight += weights[i] ?? 1.0;
+      const list = this._faceWeights(faces, weights);
 
       // Walk the cumulative distribution until we consume the random budget.
-      let random = Math.random() * totalWeight;
-      for (let i = 1; i <= faces; i++) {
-        random -= weights[i] ?? 1.0;
-        if (random <= 0) return i;
+      let random = this._random() * list.reduce((sum, w) => sum + w, 0);
+      for (let i = 0; i < list.length; i++) {
+        random -= list[i];
+        if (random < 0) return i + 1;
       }
-      return faces; // Fallback for floating-point edge cases.
+      // Fallback for floating-point edge cases: the last face that can be rolled.
+      return list.findLastIndex((w) => w > 0) + 1;
+    }
+
+    /** Whether the next roll of a pool gets the soft pity boost. */
+    _isSoftPityDue(pool) {
+      return pool.pityEnabled && pool.consecutiveMisses >= pool.softPityStart;
+    }
+
+    /**
+     * Index of the die hard pity forces to the target on the next roll, or -1.
+     * Only a die with enough sides to show the target can be chosen.
+     */
+    _hardPityDieIndex(pool) {
+      if (!pool.pityEnabled || pool.consecutiveMisses < pool.hardPityCap) return -1;
+      return pool.dice.findIndex((faces) => faces >= pool.targetValue);
     }
 
     /**
@@ -176,42 +260,31 @@ export default function (parentClass) {
       return Math.min(1, (pool.consecutiveMisses - pool.softPityStart) / span);
     }
 
-    /** Roll one die in a pool, applying hard/soft pity for the current roll. */
-    _rollDieWithPity(pool, index, hardPityFired, softPityActive) {
-      const faces = pool.dice[index];
-      const weights = pool.weights[index] || {};
-
-      // Hard pity guarantees a hit by forcing the first die to the target.
-      if (hardPityFired && index === 0) return pool.targetValue;
+    /** A die's weights for a normal roll, with the soft pity boost applied if active. */
+    _weightsWithPity(pool, index, softPityActive) {
+      const weights = pool.weights[index];
+      if (!softPityActive) return weights;
 
       // Soft pity inflates the target face weight as the miss streak grows.
-      if (softPityActive) {
-        const strength = this._softPityStrength(pool);
-        const boosted = {};
-        for (let f = 1; f <= faces; f++) {
-          const base = weights[f] ?? 1.0;
-          boosted[f] = f === pool.targetValue ? base * (1 + strength * (faces - 1)) : base;
-        }
-        return this._rollWeightedDie(faces, boosted);
-      }
-
-      return this._rollWeightedDie(faces, weights);
+      const boost = 1 + this._softPityStrength(pool) * (pool.dice[index] - 1);
+      const target = pool.targetValue;
+      return { ...weights, [target]: (weights[target] ?? 1.0) * boost };
     }
 
     // ===== THRESHOLD EVALUATION =====
 
-    /** True if a qualifying total passes the current threshold. */
-    _evaluateThreshold(qualifyingTotal) {
+    /** True if the total of the hit dice passes the current threshold. */
+    _evaluateThreshold(hitSum) {
       if (this._thresholdMode === "escalating_tier") {
-        return qualifyingTotal >= this._thresholdBase * (this._thresholdTier + 1);
+        return hitSum >= this._thresholdBase * (this._thresholdTier + 1);
       }
       // cumulative_multiples: any non-zero exact multiple of the base passes.
-      return qualifyingTotal > 0 && qualifyingTotal % this._thresholdBase === 0;
+      return hitSum > 0 && hitSum % this._thresholdBase === 0;
     }
 
     /**
      * Recount hits/misses from the current dice values and refresh every
-     * derived field on the snapshot (counts, sums, qualifying total, and the
+     * derived field on the snapshot (counts, sums, and the
      * threshold result). Shared by the roll, reroll, and force-result paths.
      */
     _tallyResult(pool) {
@@ -231,29 +304,34 @@ export default function (parentClass) {
       result.targetHitCount = hitCount;
       result.targetHitSum = hitSum;
       result.rollSum = rollSum;
-      result.qualifyingTotal = hitSum;
       result.thresholdMet = this._evaluateThreshold(hitSum);
     }
 
     /** Fire OnRollCompleted followed by the matching threshold trigger. */
     _fireRollAndThreshold(pool) {
-      this._lastTriggeredPoolId = pool.id;
-      this._trigger("OnRollCompleted");
-      this._trigger(pool.lastRollResult.thresholdMet ? "OnThresholdMet" : "OnThresholdFailed");
+      const { thresholdMet } = pool.lastRollResult;
+      this._triggerForPool(pool, "OnRollCompleted");
+      this._triggerForPool(pool, thresholdMet ? "OnThresholdMet" : "OnThresholdFailed");
     }
 
     // ===== ROLLING =====
 
     _roll(poolId) {
       const pool = this._getPool(poolId);
-      if (!pool) return null;
+      if (!pool) {
+        this._log(`Can't roll "${poolId ?? ""}": there is no pool with that name`);
+        return null;
+      }
 
       // Capture pity state from the miss streak *before* this roll.
-      const softPityActive = pool.pityEnabled && pool.consecutiveMisses >= pool.softPityStart;
-      const hardPityFired = pool.pityEnabled && pool.consecutiveMisses >= pool.hardPityCap;
+      const softPityActive = this._isSoftPityDue(pool);
+      const hardPityDie = this._hardPityDieIndex(pool);
+      const hardPityFired = hardPityDie >= 0;
 
-      const diceResults = pool.dice.map((_, i) =>
-        this._rollDieWithPity(pool, i, hardPityFired, softPityActive)
+      const diceResults = pool.dice.map((faces, i) =>
+        i === hardPityDie
+          ? pool.targetValue
+          : this._rollWeightedDie(faces, this._weightsWithPity(pool, i, softPityActive))
       );
 
       pool.lastRollResult = {
@@ -262,7 +340,6 @@ export default function (parentClass) {
         targetHitSum: 0,
         rollSum: 0,
         thresholdMet: false,
-        qualifyingTotal: 0,
         hardPityFired,
         softPityActive,
       };
@@ -272,21 +349,28 @@ export default function (parentClass) {
       if (pool.lastRollResult.targetHitCount === 0) pool.consecutiveMisses++;
       else pool.consecutiveMisses = 0;
 
-      // Detect a fresh entry into soft pity (for OnSoftPityEntered).
-      const nowInSoftPity = pool.pityEnabled && pool.consecutiveMisses >= pool.softPityStart;
+      // Detect a fresh entry into soft pity (for the "boost" type of OnPity).
+      const nowInSoftPity = this._isSoftPityDue(pool);
+      const isHit = pool.lastRollResult.targetHitCount > 0;
 
       this._log(
         `Roll ${pool.id}: hits=${pool.lastRollResult.targetHitCount}, ` +
-          `total=${pool.lastRollResult.qualifyingTotal}, threshold=${pool.lastRollResult.thresholdMet}`
+          `total=${pool.lastRollResult.targetHitSum}, threshold=${pool.lastRollResult.thresholdMet}`
       );
 
       // Fire triggers in a stable order (set tracking id first so filters work).
       this._fireRollAndThreshold(pool);
-      if (pool.lastRollResult.targetHitCount > 0) this._trigger("OnTargetHit");
-      if (hardPityFired) this._trigger("OnPityActivated");
-      if (!softPityActive && nowInSoftPity) this._trigger("OnSoftPityEntered");
+      if (isHit) this._triggerForPool(pool, "OnTargetHit");
+      if (hardPityFired) this._firePity(pool, "guarantee");
+      if (!softPityActive && nowInSoftPity) this._firePity(pool, "boost");
 
       return pool.lastRollResult;
+    }
+
+    /** Fire "On pity" for a guaranteed hit or the start of the boost. */
+    _firePity(pool, type) {
+      this._lastPityType = type;
+      this._triggerForPool(pool, "OnPity");
     }
 
     /**
@@ -327,8 +411,7 @@ export default function (parentClass) {
       );
 
       this._tallyResult(pool);
-      this._lastTriggeredPoolId = pool.id;
-      this._trigger("OnDieRerolled");
+      this._triggerForPool(pool, "OnDieRerolled");
     }
 
     /**
@@ -348,7 +431,6 @@ export default function (parentClass) {
           targetHitSum: 0,
           rollSum: 0,
           thresholdMet: false,
-          qualifyingTotal: 0,
           hardPityFired: false,
           softPityActive: false,
         };
@@ -357,19 +439,54 @@ export default function (parentClass) {
       pool.lastRollResult.diceResults[dieIndex] = value;
       this._tallyResult(pool);
 
-      this._lastTriggeredPoolId = pool.id;
-      this._trigger("OnRollCompleted");
+      this._triggerForPool(pool, "OnRollCompleted");
     }
 
     // ===== WEIGHTS =====
 
+    /** Set one face's weight on one die, or on every die when dieIndex is negative. */
     _setDieWeight(poolId, dieIndex, faceValue, weight) {
       const pool = this._getPool(poolId);
-      if (!pool || !pool.weights[dieIndex]) return;
+      if (!pool) return;
+      if (dieIndex < 0) {
+        pool.dice.forEach((_, i) => this._setDieWeight(pool.id, i, faceValue, weight));
+        return;
+      }
+      if (!pool.weights[dieIndex]) return;
       if (faceValue < 1 || faceValue > pool.dice[dieIndex]) return;
 
       pool.weights[dieIndex][faceValue] = Math.max(0, weight);
       this._log(`Weight set: pool ${pool.id} die ${dieIndex} face ${faceValue} = ${weight}`);
+    }
+
+    /**
+     * Weight the target face so one die (or every die, when dieIndex is negative)
+     * hits with exactly this chance. The other faces keep their relative weights.
+     */
+    _setHitChance(poolId, dieIndex, chance) {
+      const pool = this._getPool(poolId);
+      if (!pool) return;
+      const p = Math.min(1, Math.max(0, chance));
+      const target = pool.targetValue;
+
+      pool.dice.forEach((faces, i) => {
+        if (dieIndex >= 0 && i !== dieIndex) return;
+        if (faces < 2 || target < 1 || target > faces) return; // The odds of this die can't change.
+
+        const weights = pool.weights[i];
+        const others = Object.keys(weights).filter((face) => Number(face) !== target);
+        // After a chance of 1 the other faces are all 0, so make them even again.
+        if (others.every((face) => weights[face] === 0)) others.forEach((face) => (weights[face] = 1.0));
+
+        if (p === 1) {
+          others.forEach((face) => (weights[face] = 0));
+          weights[target] = 1.0;
+        } else {
+          const othersTotal = others.reduce((sum, face) => sum + weights[face], 0);
+          weights[target] = (othersTotal * p) / (1 - p);
+        }
+      });
+      this._log(`Hit chance set: pool ${pool.id} die ${dieIndex} = ${p}`);
     }
 
     _getDieWeight(poolId, dieIndex, faceValue) {
@@ -394,24 +511,6 @@ export default function (parentClass) {
       for (let i = 0; i < pool.dice.length; i++) this._resetDieWeights(pool.id, i);
     }
 
-    _setDieWeightsFromJSON(poolId, dieIndex, json) {
-      const pool = this._getPool(poolId);
-      if (!pool || !pool.weights[dieIndex]) return;
-
-      try {
-        const weights = JSON.parse(json);
-        const faces = pool.dice[dieIndex];
-        for (let i = 1; i <= faces; i++) {
-          if (typeof weights[i] === "number") {
-            pool.weights[dieIndex][i] = Math.max(0, weights[i]);
-          }
-        }
-        this._log(`Weights loaded from JSON: pool ${pool.id} die ${dieIndex}`);
-      } catch (e) {
-        console.error("[DiceRoll] Invalid JSON in SetDieWeightsFromJSON:", e);
-      }
-    }
-
     // ===== THRESHOLD MANAGEMENT =====
 
     _advanceThreshold() {
@@ -419,9 +518,11 @@ export default function (parentClass) {
       this._log(`Threshold advanced to tier ${this._thresholdTier}`);
     }
 
-    _setThresholdBase(base) {
-      this._thresholdBase = base;
-      this._log(`Threshold base set to ${base}`);
+    /** Set the goal to an exact value, starting again from the first level. */
+    _setGoal(goal) {
+      this._thresholdTier = 0;
+      this._thresholdBase = goal;
+      this._log(`Goal set to ${goal}`);
     }
 
     _getCurrentThreshold() {
@@ -454,86 +555,42 @@ export default function (parentClass) {
 
     // ===== PROBABILITY =====
 
-    _binomialCoefficient(n, k) {
-      if (k > n) return 0;
-      if (k === 0 || k === n) return 1;
-      k = Math.min(k, n - k);
-      let result = 1;
-      for (let i = 0; i < k; i++) result = (result * (n - i)) / (i + 1);
-      return result;
+    /** Chance that one die shows the target on the pool's next roll, pity included. */
+    _dieHitChance(pool, index, softPityActive) {
+      const faces = pool.dice[index];
+      const list = this._faceWeights(faces, this._weightsWithPity(pool, index, softPityActive));
+      const total = list.reduce((sum, w) => sum + w, 0);
+      return (list[pool.targetValue - 1] ?? 0) / total; // A die too small for the target never hits.
     }
 
-    /** Probability of at least one die showing the target (accounts for weights + soft pity). */
-    _calculateTargetHitProbability(poolId) {
+    /**
+     * Chance of every possible hit count on the pool's next roll, where entry k is
+     * the chance of exactly k hits. Built up one die at a time, so mixed dice,
+     * weights and pity are all exact.
+     */
+    _hitDistribution(poolId) {
       const pool = this._getPool(poolId);
-      if (!pool) return 0;
+      if (!pool) return [];
 
-      // P(no die hits) is the product of each die's miss probability.
-      let probabilityMiss = 1;
+      const softPityActive = this._isSoftPityDue(pool);
+      const hardPityDie = this._hardPityDieIndex(pool);
+      let chances = [1];
       for (let i = 0; i < pool.dice.length; i++) {
-        const faces = pool.dice[i];
-        const dieWeights = pool.weights[i] || {};
-
-        const targetWeight = dieWeights[pool.targetValue] ?? 1.0;
-        let totalWeight = 0;
-        for (let f = 1; f <= faces; f++) totalWeight += dieWeights[f] ?? 1.0;
-
-        const hitProb = totalWeight > 0 ? targetWeight / totalWeight : 1 / faces;
-        probabilityMiss *= 1 - hitProb;
+        const hit = i === hardPityDie ? 1 : this._dieHitChance(pool, i, softPityActive);
+        const next = new Array(chances.length + 1).fill(0);
+        chances.forEach((chance, k) => {
+          next[k] += chance * (1 - hit);
+          next[k + 1] += chance * hit;
+        });
+        chances = next;
       }
-
-      let probability = 1 - probabilityMiss;
-
-      // Fold in the current soft pity boost, if active.
-      if (pool.pityEnabled && pool.consecutiveMisses >= pool.softPityStart) {
-        const strength = this._softPityStrength(pool);
-        probability = probability * (1 + strength * (1 - probability));
-      }
-
-      return Math.min(1, probability);
+      return chances;
     }
 
-    /** Probability of at least `count` hits. Uniform pools only (binomial). */
-    _calculateAtLeastHitProbability(poolId, count) {
-      const pool = this._getPool(poolId);
-      if (!pool || count < 0 || !this._isUniformPool(pool)) return 0;
-
-      const faces = pool.dice[0];
-      const n = pool.dice.length;
-      const p = 1 / faces;
-
-      let probability = 0;
-      for (let k = count; k <= n; k++) {
-        probability += this._binomialCoefficient(n, k) * Math.pow(p, k) * Math.pow(1 - p, n - k);
-      }
-      return Math.min(1, probability);
-    }
-
-    /** Probability of exactly `count` hits. Uniform pools only (binomial). */
-    _calculateExactHitProbability(poolId, count) {
-      const pool = this._getPool(poolId);
-      if (!pool || count < 0 || !this._isUniformPool(pool)) return 0;
-
-      const faces = pool.dice[0];
-      const n = pool.dice.length;
-      const p = 1 / faces;
-
-      return this._binomialCoefficient(n, count) * Math.pow(p, count) * Math.pow(1 - p, n - count);
-    }
-
-    /** A pool is "uniform" when every die shares the same face count. */
-    _isUniformPool(pool) {
-      return pool.dice.every((f) => f === pool.dice[0]);
-    }
-
-    /** Target hit probability adjusted for the current pity state. */
-    _getAdjustedTargetProbability(poolId) {
-      const pool = this._getPool(poolId);
-      if (!pool || !pool.pityEnabled) return this._calculateTargetHitProbability(poolId);
-
-      if (pool.consecutiveMisses >= pool.hardPityCap) return 1.0; // Hard pity guarantees a hit.
-      // Soft pity (and base rate) are already folded into _calculateTargetHitProbability.
-      return this._calculateTargetHitProbability(poolId);
+    /** Chance of `count` or more hits on the next roll. */
+    _hitChance(poolId, count) {
+      const sum = this._hitDistribution(poolId).reduce((acc, p, k) => (k >= count ? acc + p : acc), 0);
+      return Math.min(1, sum);
     }
 
     // ===== STATE QUERIES =====
@@ -570,11 +627,6 @@ export default function (parentClass) {
       return result ? result.rollSum : 0;
     }
 
-    _getQualifyingTotal(poolId) {
-      const result = this._getPoolResult(poolId);
-      return result ? result.qualifyingTotal : 0;
-    }
-
     _isThresholdMet(poolId) {
       const result = this._getPoolResult(poolId);
       return result ? result.thresholdMet : false;
@@ -599,8 +651,26 @@ export default function (parentClass) {
       return this._pools.has(this._resolvePoolId(poolId));
     }
 
-    _getLastEnteredPoolId() {
-      return this._lastTriggeredPoolId;
+    // ===== DEBUGGER =====
+
+    _getDebuggerProperties() {
+      const pools = [...this._pools.values()].map((pool) => ({
+        name: `$${pool.id}`,
+        value: `dice d${pool.dice.join(", d")} | last roll ${
+          pool.lastRollResult ? pool.lastRollResult.diceResults.join(", ") : "none"
+        } | misses in a row ${pool.consecutiveMisses}`,
+      }));
+      return [
+        {
+          title: "$DiceRoll",
+          properties: [
+            { name: "$Random source", value: this._getAdvancedRandom() ? "Advanced Random" : "Built-in" },
+            { name: "$Current pool", value: this._resolvePoolId("") ?? "" },
+            { name: "$Goal", value: this._getCurrentThreshold() },
+          ],
+        },
+        { title: "$Pools", properties: pools },
+      ];
     }
 
     // ===== SAVE / LOAD =====
@@ -628,6 +698,7 @@ export default function (parentClass) {
         pools: poolsData,
         activePoolId: this._activePoolId,
         thresholdTier: this._thresholdTier,
+        thresholdBase: this._thresholdBase,
       };
     }
 
@@ -650,6 +721,7 @@ export default function (parentClass) {
 
       this._activePoolId = o.activePoolId || null;
       this._thresholdTier = o.thresholdTier || 0;
+      this._thresholdBase = o.thresholdBase ?? this._thresholdBase;
     }
   };
 }

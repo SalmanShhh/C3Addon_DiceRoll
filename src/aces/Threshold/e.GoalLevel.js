@@ -1,11 +1,11 @@
 export const config = {
   returnType: "number",
-  description: "The current threshold tier (escalating-tier mode). Starts at 0.",
+  description: "How many times the goal has been raised, starting at 1.",
   params: [],
 };
 
 export const expose = false;
 
 export default function () {
-  return this._thresholdTier;
+  return this._thresholdTier + 1;
 }

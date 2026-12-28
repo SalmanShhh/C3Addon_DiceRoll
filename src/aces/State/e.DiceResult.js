@@ -1,17 +1,17 @@
 export const config = {
   returnType: "number",
-  description: "Face value shown by a die in the last roll, by index.",
+  description: "The face a die is showing.",
   params: [
     {
       id: "poolId",
-      name: "Pool ID",
-      desc: "The pool to query (leave blank for the active pool)",
+      name: "Pool",
+      desc: 'Name of the pool, or "" for the last pool rolled',
       type: "string",
     },
     {
       id: "dieIndex",
-      name: "Die Index",
-      desc: "Zero-based index of the die",
+      name: "Die",
+      desc: "Number of the die, where 0 is the first die",
       type: "number",
     },
   ],

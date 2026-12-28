@@ -1,19 +1,20 @@
 export const config = {
-  listName: "Set Target Value",
+  listName: "Set target value",
   displayText: "Set pool [b]{0}[/b] target value to {1}",
-  description: "Change which face value counts as a hit. Probability expressions update immediately.",
+  description: "Change which face counts as a hit.",
   params: [
     {
       id: "poolId",
-      name: "Pool ID",
-      desc: "The pool to modify (leave blank for the active pool)",
+      name: "Pool",
+      desc: "Name of the pool. Leave blank to use the last pool rolled.",
       type: "string",
-      initialValue: '"pool1"',
+      autocompleteId: "salmanshh-diceroll-pool",
+      initialValue: '""',
     },
     {
       id: "targetValue",
-      name: "Target Value",
-      desc: "The new target face value",
+      name: "Target value",
+      desc: "The face that counts as a hit",
       type: "number",
       initialValue: "6",
     },

@@ -1,14 +1,15 @@
 export const config = {
   listName: "On roll completed",
-  displayText: "On roll completed for pool [b]{0}[/b]",
-  description: "Triggered after a pool finishes a roll or a misses/hits reroll. Leave the pool ID blank to match any pool.",
+  displayText: "On pool [b]{0}[/b] roll completed",
+  description: "Triggered after a pool is rolled, or after its misses or hits are rerolled.",
   isTrigger: true,
   params: [
     {
       id: "poolId",
-      name: "Pool ID",
-      desc: "Match only this pool (leave blank for any pool)",
+      name: "Pool",
+      desc: "Name of the pool to react to. Leave blank for any pool.",
       type: "string",
+      autocompleteId: "salmanshh-diceroll-pool",
       initialValue: '""',
     },
   ],

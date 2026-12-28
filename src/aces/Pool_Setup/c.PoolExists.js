@@ -1,15 +1,16 @@
 export const config = {
   listName: "Pool exists",
   displayText: "Pool [b]{0}[/b] exists",
-  description: "True if a pool with the given ID has been created. Invert to test that it does not exist.",
+  description: "True if there is a pool with this name.",
   isInvertible: true,
   params: [
     {
       id: "poolId",
-      name: "Pool ID",
-      desc: "The pool ID to check (leave blank for the active pool)",
+      name: "Pool",
+      desc: "Name of the pool. Leave blank to use the last pool rolled.",
       type: "string",
-      initialValue: '"pool1"',
+      autocompleteId: "salmanshh-diceroll-pool",
+      initialValue: '""',
     },
   ],
 };

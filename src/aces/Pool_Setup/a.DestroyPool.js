@@ -1,14 +1,15 @@
 export const config = {
-  listName: "Destroy Pool",
-  displayText: "Destroy pool [b]{0}[/b]",
-  description: "Remove a pool and all of its state. Safe to call on a pool that does not exist.",
+  listName: "Delete pool",
+  displayText: "Delete pool [b]{0}[/b]",
+  description: "Delete a pool. Does nothing if it does not exist.",
   params: [
     {
       id: "poolId",
-      name: "Pool ID",
-      desc: "The pool to destroy (leave blank for the active pool)",
+      name: "Pool",
+      desc: "Name of the pool. Leave blank to use the last pool rolled.",
       type: "string",
-      initialValue: '"pool1"',
+      autocompleteId: "salmanshh-diceroll-pool",
+      initialValue: '""',
     },
   ],
 };
