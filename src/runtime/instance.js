@@ -66,7 +66,9 @@ export default function (parentClass) {
     }
 
     _trigger(method) {
-      this.dispatch(method);
+      const event = { pool: this._triggerPoolId };
+      if (method === "OnPity") event.type = this._lastPityType;
+      this.dispatch(method, event);
       super._trigger(self.C3[AddonTypeMap[addonType]][id].Cnds[method]);
     }
 
@@ -81,12 +83,13 @@ export default function (parentClass) {
       }
     }
 
-    dispatch(tag) {
+    /** Call the script listeners for a trigger. `event` says which pool fired it. */
+    dispatch(tag, event) {
       if (!this.events[tag]) return;
-      this.events[tag].forEach((event) => {
-        event.callback();
-        if (event.options && event.options.once) {
-          this.off(tag, event.callback);
+      this.events[tag].forEach((listener) => {
+        listener.callback(event);
+        if (listener.options && listener.options.once) {
+          this.off(tag, listener.callback);
         }
       });
     }

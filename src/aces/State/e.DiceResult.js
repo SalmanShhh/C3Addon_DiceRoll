@@ -17,7 +17,7 @@ export const config = {
   ],
 };
 
-export const expose = false;
+export const expose = true;
 
 export default function (poolId, dieIndex) {
   return this._getDiceResult(poolId, dieIndex);

@@ -23,7 +23,7 @@ export const config = {
   ],
 };
 
-export const expose = false;
+export const expose = true;
 
 export default function (poolId, dieIndex, faceValue) {
   return this._getDieWeight(poolId, dieIndex, faceValue);

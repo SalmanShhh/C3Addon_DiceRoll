@@ -1,33 +1,17 @@
 <img src="./src/icon.svg" width="100" /><br>
 # DiceRoll
 <i>Roll groups of dice, count hits, set goals to reach, load dice with weights, and protect players from bad luck with pity. Uses your Advanced Random object automatically, so a seed gives the same rolls every time.</i> <br>
-### Version 1.2.0.0
+### Version 1.2.1.0
 
-[<img src="https://placehold.co/200x50/4493f8/FFF?text=Download&font=montserrat" width="200"/>](https://github.com/SalmanShhh/C3Addon_DiceRoll/releases/download/salmanshh_diceroll-1.2.0.0.c3addon/salmanshh_diceroll-1.2.0.0.c3addon)
+[<img src="https://placehold.co/200x50/4493f8/FFF?text=Download&font=montserrat" width="200"/>](https://github.com/SalmanShhh/C3Addon_DiceRoll/releases/download/salmanshh_diceroll-1.2.1.0.c3addon/salmanshh_diceroll-1.2.1.0.c3addon)
 <br>
 <sub> [See all releases](https://github.com/SalmanShhh/C3Addon_DiceRoll/releases) </sub> <br>
 
-#### What's New in 1.2.0.0
-- **Added:** - Works with Advanced Random automatically: its seed controls every roll.
-- **Added:** - Dice as text, such as "4d6" or "2d6 + 1d20".
-- **Added:** - New actions: Create pool, Set dice, Add dice, Set goal and Set hit chance.
-- **Added:** - New conditions: On pity, Goal is reached and Pity was used.
-- **Added:** - New expressions: HitChance, Goal, GoalLevel and CurrentPool.
-- **Added:** - Set face weight can change every die at once (die -1).
-- **Added:** - Pool names autocomplete.
-- **Added:** - The debugger shows pools, the goal and the random source.
-- **Added:** - Debug mode logs rolls that use a wrong pool name.
-- **Added:** - Example project with five scenes: Unfair Dice, Dice Roller, Treasure, Rerolls and Loaded Die.
-- **Changed:** - Plainer names and descriptions, such as Goal instead of Threshold.
-- **Changed:** - Removed the old ACEs that the new ones replace, and the Default sides property.
-- **Changed:** - HitChance replaces the four probability expressions.
-- **Changed:** - On pity replaces the two pity triggers.
-- **Changed:** - A blank pool name in a trigger means the pool that triggered it.
-- **Changed:** - Shorter, rewritten guide in plain language.
-- **Fixed:** - Exact odds for weighted dice, mixed dice and pity.
-- **Fixed:** - Guaranteed hits only use dice that have the target face.
-- **Fixed:** - Rolling inside a trigger no longer breaks the triggers after it.
-- **Fixed:** - The goal is kept in savegames.
+#### What's New in 1.2.1.0
+- **Added:** - Scripts can now read results: every expression and true/false condition is a method, such as RollSum and IsGoalReached.
+- **Added:** - Script listeners are told which pool triggered them, and which type of pity.
+- **Added:** - 3D Dice example: dice that drop, tumble, knock into each other and stop on the rolled numbers.
+- **Changed:** - Guide: full scripting section.
 
 <sub>[View full changelog](#changelog)</sub>
 
@@ -61,6 +45,7 @@ npm run dev
 ## Examples Files
 | Images | Description | Download |
 | --- | --- | --- |
+| <img src="./examples/3D Dice Example.png" width="100" /> | 3D Dice Example | [<img src="https://placehold.co/120x30/4493f8/FFF?text=Download&font=montserrat" width="120"/>](https://github.com/SalmanShhh/C3Addon_DiceRoll/raw/refs/heads/main/examples/3D%20Dice%20Example.c3p) |
 | <img src="./examples/Unfair Dice Example 2 Dice Roller.png" width="100" /><img src="./examples/Unfair Dice Example 3 Treasure.png" width="100" /><img src="./examples/Unfair Dice Example 4 Rerolls.png" width="100" /><img src="./examples/Unfair Dice Example 5 Loaded Die.png" width="100" /><img src="./examples/Unfair Dice Example.png" width="100" /> | Unfair Dice Example | [<img src="https://placehold.co/120x30/4493f8/FFF?text=Download&font=montserrat" width="120"/>](https://github.com/SalmanShhh/C3Addon_DiceRoll/raw/refs/heads/main/examples/Unfair%20Dice%20Example.c3p) |
 
 ---
@@ -131,6 +116,12 @@ npm run dev
 
 ---
 ## Changelog
+
+**1.2.1.0**
+- **Added:** - Scripts can now read results: every expression and true/false condition is a method, such as RollSum and IsGoalReached.
+- **Added:** - Script listeners are told which pool triggered them, and which type of pity.
+- **Added:** - 3D Dice example: dice that drop, tumble, knock into each other and stop on the rolled numbers.
+- **Changed:** - Guide: full scripting section.
 
 **1.2.0.0**
 - **Added:** - Works with Advanced Random automatically: its seed controls every roll.

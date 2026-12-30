@@ -300,9 +300,11 @@ Things to know:
 
 ## 12. Game examples
 
-### The example project
+### The example projects
 
 `examples/Unfair Dice Example.c3p` has five small scenes, with tabs along the top to switch between them. Install DiceRoll first, then open the file in Construct and press Preview. Each scene has its own event sheet with comments that explain every step.
+
+`examples/3D Dice Example.c3p` drops five 3D dice onto a walled table. They bounce, the Physics behavior knocks them into the walls and each other, then they land flat and show what DiceRoll rolled. It has only ten events. To use more or fewer dice, copy or delete a Die in the layout.
 
 | Scene | What it shows | Good for |
 |---|---|---|
@@ -320,7 +322,7 @@ Roll sixes to build a combo. Each combo needs one more six than the last: 6, the
 
 The goal does the combo for you. *Raise goal* adds 6 each time, and `DiceRoll.GoalLevel - 1` is the combo.
 
-A finished version is the first scene of the example project. The numbers at the top of its event sheet set the starting luck, pity and die price, and its comments explain every step. It also draws the dice; the steps below cover the game rules.
+A finished version is the first scene of the Unfair Dice example. The numbers at the top of its event sheet set the starting luck, pity and die price, and its comments explain every step. It also draws the dice; the steps below cover the game rules.
 
 **Variables** (all global numbers)
 
@@ -516,11 +518,15 @@ Event: Player equips "Cursed die"
 const dice = runtime.objects.DiceRoll.getFirstInstance(); // use your object's name
 
 dice.CreateDicePool("attack", "4d6", 6);
-dice.on("OnRollCompleted", () => console.log("rolled"));
 dice.Roll("attack");
+
+console.log("Total:", dice.RollSum("attack"), "Hits:", dice.TargetHitCount("attack"));
+if (dice.IsGoalReached("attack")) dice.AdvanceThreshold();
 ```
 
-Actions are methods named after their script names, with the same parameters in the same order:
+Everything in the event sheet also works from a script, with the same parameters in the same order. Leave the pool out, or use `""`, for the last pool rolled.
+
+**Actions**
 
 | Action | Method |
 |---|---|
@@ -537,7 +543,33 @@ Actions are methods named after their script names, with the same parameters in 
 | Set hit chance | `SetHitChance(pool, die, chance)` |
 | Set face weight / Reset weights | `SetDieWeight(pool, die, face, weight)` / `ResetWeights(pool, die)` |
 
-Listen for triggers with `on(name, callback)` and stop with `off(name, callback)`. The names are `OnRollCompleted`, `OnTargetHit`, `OnDieRerolled`, `OnThresholdMet` (goal reached), `OnThresholdFailed` (goal missed) and `OnPity`.
+**Conditions** return true or false:
+
+| Condition | Method |
+|---|---|
+| Goal is reached | `IsGoalReached(pool)` |
+| Pity was used | `WasPityUsed(pool, type)`, where type is 0 for any, 1 for a guaranteed hit, 2 for a boosted chance |
+| Pool exists | `PoolExists(pool)` |
+
+**Expressions** are methods with the same names as in [section 11](#11-all-actions-conditions-and-expressions). Always add the brackets, even with no parameters: `dice.Goal()`, `dice.GoalLevel()`, `dice.CurrentPool()`.
+
+**Triggers**: listen with `on(name, callback)` and stop with `off(name, callback)`. Add `{ once: true }` as a third parameter to `on` to hear only the next one.
+
+```javascript
+dice.on("OnRollCompleted", (e) => console.log(e.pool, "rolled", dice.RollSum(e.pool)));
+dice.on("OnPity", (e) => console.log(e.pool, e.type)); // type is "guarantee" or "boost"
+```
+
+| Trigger | Name |
+|---|---|
+| On roll completed | `OnRollCompleted` |
+| On hit | `OnTargetHit` |
+| On die rerolled | `OnDieRerolled` |
+| On goal reached | `OnThresholdMet` |
+| On goal missed | `OnThresholdFailed` |
+| On pity | `OnPity` |
+
+In TypeScript, write `getFirstInstance() as any`, because the addon does not include type definitions.
 
 ---
 

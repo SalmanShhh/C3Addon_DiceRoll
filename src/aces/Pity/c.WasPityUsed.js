@@ -27,7 +27,7 @@ export const config = {
   ],
 };
 
-export const expose = false;
+export const expose = true;
 
 export default function (poolId, type) {
   // Combo params arrive as a 0-based index: 0 = any, 1 = guarantee, 2 = boost.
